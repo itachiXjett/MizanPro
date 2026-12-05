@@ -8,6 +8,9 @@ import { forecastCash } from './forecast.js';
 import { getMizanScore } from './score.js';
 import { detectAlerts } from './alerts.js';
 import { buildChartSpec, METRICS } from './charts.js';
+import { checkPurchase, PURPOSES } from './purchase.js';
+import { getCreditOptions } from './credit.js';
+import { getCashBook } from './cashbook.js';
 
 const CATEGORIES = ['sales', 'supplies', 'rent', 'salaries', 'utilities', 'telecom', 'taxes_social', 'fuel', 'insurance', 'maintenance', 'loan_repayment', 'bank_fees', 'personal', 'owner_draw', 'savings', 'cash_withdrawal', 'other'];
 const date = { type: 'string', format: 'date', description: 'YYYY-MM-DD' };
@@ -64,6 +67,21 @@ export const TOOL_DEFINITIONS = [
     description: 'Returns a JSON chart specification for the app to render. Never write chart code yourself.',
     input_schema: { type: 'object', properties: { metric: { type: 'string', enum: METRICS }, from: date, to: date, granularity: { type: 'string', enum: ['day', 'week', 'month'] } }, required: ['metric'], additionalProperties: false },
   },
+  {
+    name: 'check_purchase',
+    description: 'Can the owner afford a purchase or payment now? Give the amount (and purpose). Returns verdict yes/careful/no, lowest balance after buying, safety cushion, money missing, best date to buy, weeks of saving needed, and whether to look at credit. Use it for any “can I buy / pay / afford X” question.',
+    input_schema: { type: 'object', properties: { amount: { type: 'number', minimum: 1, maximum: 500000 }, purpose: { type: 'string', enum: PURPOSES } }, required: ['amount'], additionalProperties: false },
+  },
+  {
+    name: 'get_credit_options',
+    description: 'CIH credit offers matching an amount and purpose, with monthly payment per duration and whether the payment fits the owner’s cash flow (max half of the money left each month). Call it when check_purchase says careful or no. Offers are examples; only CIH decides.',
+    input_schema: { type: 'object', properties: { amount: { type: 'number', minimum: 500, maximum: 500000 }, purpose: { type: 'string', enum: PURPOSES } }, required: ['amount'], additionalProperties: false },
+  },
+  {
+    name: 'get_cash_book',
+    description: 'Cash the owner declared (cash sales and cash expenses by category), outside the bank account. Defaults to the last 30 days.',
+    input_schema: { type: 'object', properties: { from: date, to: date }, additionalProperties: false },
+  },
 ];
 
 const BY_NAME = new Map(TOOL_DEFINITIONS.map((t) => [t.name, t]));
@@ -116,7 +134,12 @@ const IMPL = {
     const span = (Number(to_month.slice(0, 4)) - Number(from_month.slice(0, 4))) * 12 + Number(to_month.slice(5)) - Number(from_month.slice(5));
     if (span > 11) throw new ToolError('invalid_range', 'At most 12 months at a time.');
     const r = assertRange(acct, `${from_month}-01`, `${to_month}-28`);
-    return getMonthlySummary(acct, { from_month: ym(r.from), to_month: ym(r.to) });
+    const out = getMonthlySummary(acct, { from_month: ym(r.from), to_month: ym(r.to) });
+    for (const m of out.months) {
+      const cb = getCashBook(acct, { from: `${m.month}-01`, to: `${m.month}-31` });
+      if (cb.entries_count) m.declared_cash = { cash_sales: cb.by_category.filter((c) => c.direction === 'in').reduce((x, c) => x + c.amount, 0), cash_expenses: cb.cash_out, note: 'declared by the owner, outside the bank account' };
+    }
+    return out;
   },
   get_cashflow: (acct, a, asOf) => getCashflow(acct, { ...dates(acct, a, asOf, 90), granularity: a.granularity || 'month' }),
   get_expenses_by_category: (acct, a, asOf) => getExpensesByCategory(acct, { ...dates(acct, a, asOf, 30), scope: a.scope || 'all' }),
@@ -124,6 +147,9 @@ const IMPL = {
   forecast_cash: (acct, a, asOf) => forecastCash(acct, { as_of: asOf, days: a.days || 30 }),
   get_mizan_score: (acct, a, asOf) => getMizanScore(acct, { as_of: asOf, history_months: a.history_months ?? 6 }),
   detect_alerts: (acct, a, asOf) => detectAlerts(acct, { as_of: asOf }),
+  check_purchase: (acct, a, asOf) => checkPurchase(acct, { as_of: asOf, amount: a.amount, purpose: a.purpose || 'other' }),
+  get_credit_options: (acct, a, asOf) => getCreditOptions(acct, { as_of: asOf, amount: a.amount, purpose: a.purpose || 'other' }),
+  get_cash_book: (acct, a, asOf) => getCashBook(acct, { from: a.from || addDays(asOf, -30), to: a.to || asOf }),
   build_chart_spec: (acct, a, asOf) => {
     const d = ['cash_forecast', 'score_history'].includes(a.metric) ? {} : dates(acct, a, asOf, a.metric === 'expenses_by_category' ? 30 : 365);
     return buildChartSpec(acct, { metric: a.metric, granularity: a.granularity || 'month', as_of: asOf, ...d });
@@ -146,7 +172,7 @@ export function executeTool(name, rawArgs, session) {
     const acct = getAccount(session.business_id);
     const asOf = session.as_of || defaultAsOf(acct);
     const data = IMPL[name](acct, args, asOf);
-    return { ok: true, tool: name, args, as_of: asOf, data, ms: Date.now() - started };
+    return { ok: true, tool: name, args, as_of: asOf, data_until: acct.profile.data_end, data, ms: Date.now() - started };
   } catch (e) {
     const code = e instanceof ToolError ? e.code : 'internal_error';
     const message = e instanceof ToolError ? e.message : 'The tool failed.';

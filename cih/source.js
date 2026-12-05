@@ -30,7 +30,7 @@ const num = (m) => Number(m.value);
 
 export async function fetchLedger(businessId, profile) {
   const cih = getCih();
-  const { accountId } = ACCOUNTS[businessId];
+  const accountId = cih.dataRef(businessId);
   const items = [];
   let page = 1;
   for (;;) {
@@ -65,5 +65,8 @@ export async function loadFromCih() {
     all.push(...txs);
     profiles.push({ ...p, opening_balance: opening });
   }
-  return loadData({ businesses: profiles, transactions: all });
+  const store = loadData({ businesses: profiles, transactions: all });
+  store.loaded_at = new Date().toISOString();
+  store.source = getCih().mode;
+  return store;
 }

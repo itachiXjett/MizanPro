@@ -199,6 +199,131 @@ const tzm = {
   needs_review: true,
 };
 
+
+// ---------- additions: purchase check, cash book, more suggestions, voice, freshness ----------
+const EXTRA = {
+  fr: {
+    updated_on: 'Mis à jour le {date} à {time}', data_until: 'Opérations jusqu’au {date}',
+    listen: '🔊 Écouter', auto_read: 'Lire les réponses à voix haute', no_voice: 'Pas de voix sur cet appareil.',
+    maybe: 'Peut-être : ',
+    suggestions: ['Est-ce que je peux acheter une machine à 6 000 DH ?', 'J’ai vendu pour 300 DH en espèces', 'Combien j’ai dépensé en marchandises le mois dernier ?', 'Quel est mon score ?'],
+    cash: {
+      open: '💵 Déclarer du cash', title: 'Déclarer du cash', in: '⬇️ Argent reçu', out: '⬆️ Argent payé', amount: 'Montant (DH)', category: 'Pour quoi ?', date: 'Date',
+      save: 'Enregistrer', saved: 'Enregistré ✓', book: 'Cash déclaré (30 jours)', received: 'Reçu', paid: 'Payé', empty: 'Rien déclaré. Ajoutez vos ventes et dépenses en espèces.', delete: 'Supprimer',
+      note: 'Le cash déclaré reste dans votre carnet. Il ne change pas le solde de votre compte.', error: 'Vérifiez le montant (entre 1 et 200 000 DH).',
+    },
+    cash_categories: { sales: '🛒 Vente', other_income: '➕ Autre entrée', supplies: '📦 Marchandises', rent: '🏠 Loyer', salaries: '👷 Salaires', fuel: '⛽ Carburant', transport: '🚕 Transport', utilities: '💡 Eau, électricité', maintenance: '🔧 Réparation', personal: '👪 Maison', other: '… Autre' },
+    alerts: {
+      sales_drop: 'Vos ventes de ce mois sont plus basses que d’habitude (environ {pct} % de moins).',
+      upcoming_payment: 'Paiement à venir le {date} : {who}, {amount} DH.{ok}', upcoming_ok: ' Vous avez assez.',
+      idle_cash: 'Votre compte reste bien rempli. Vous pourriez mettre de côté {weekly} DH par semaine.',
+      high_bank_fees: 'Frais bancaires du mois : {amount} DH.',
+      many_cash_withdrawals: '{count} retraits d’espèces ce mois ({amount} DH). Cet argent n’est plus suivi.',
+      mostly_cash_sales: '{pct} % de vos ventes arrivent en espèces.',
+      no_recent_deposit: 'Pas de dépôt de ventes depuis {days} jours.',
+      declare_cash_reminder: 'Rien déclaré en cash depuis {days} jours.',
+      best_month: 'Bravo : {month} est votre meilleur mois de ventes.',
+    },
+    advice: {
+      deposit_cash_or_collect: 'Déposez vos espèces ou demandez à un client de payer.', collect_or_overdraft: 'Je peux préparer des liens de paiement ou vérifier un découvert.',
+      delay_non_urgent_spending: 'Repoussez les achats qui peuvent attendre.', ask_refund: 'Demandez un remboursement au fournisseur.',
+      check_prices_or_supplier: 'Vérifiez les prix ou comparez les fournisseurs.', plan_stock_and_cash: 'Préparez le stock et l’argent à l’avance.',
+      celebrate_keep_going: 'Continuez comme ça.', separate_home_and_shop: 'Séparez l’argent de la maison et du commerce.',
+      call_regular_clients_send_links: 'Appelez vos clients fidèles ou envoyez des liens de paiement.', keep_money_ready: 'Gardez cet argent sur le compte.',
+      set_aside_savings: 'Mettez un peu de côté chaque semaine.', ask_advisor_about_fees: 'Demandez à votre conseiller une offre moins chère.',
+      pay_suppliers_by_transfer: 'Payez vos fournisseurs par virement : c’est plus sûr.', offer_qr_payment: 'Proposez le paiement par QR code.',
+      deposit_cash_sales: 'Déposez vos ventes en espèces à la banque.', declare_cash_in_app: 'Ajoutez votre cash dans Mizan.',
+    },
+    action_types: { DECLARE_CASH_ENTRY: 'Enregistrer du cash', REQUEST_CREDIT_CALLBACK: 'Être appelé par un conseiller CIH' },
+    action_why: { DECLARE_CASH_ENTRY: 'vous m’avez parlé d’un paiement en espèces.', REQUEST_CREDIT_CALLBACK: 'l’achat ne passe pas maintenant ; un conseiller CIH peut vous expliquer le crédit. C’est CIH qui décide.' },
+    result_cash: 'Enregistré dans votre carnet de cash.', result_callback: 'Demande envoyée : un conseiller CIH vous appellera.',
+  },
+  en: {
+    updated_on: 'Updated on {date} at {time}', data_until: 'Transactions up to {date}',
+    listen: '🔊 Listen', auto_read: 'Read answers aloud', no_voice: 'No voice on this device.',
+    maybe: 'Maybe: ',
+    suggestions: ['Can I buy a 6,000 DH machine?', 'I sold 300 DH in cash', 'How much did I spend on stock last month?', 'What’s my score?'],
+    cash: {
+      open: '💵 Add cash', title: 'Add cash', in: '⬇️ Money in', out: '⬆️ Money out', amount: 'Amount (DH)', category: 'What for?', date: 'Date',
+      save: 'Save', saved: 'Saved ✓', book: 'Declared cash (30 days)', received: 'In', paid: 'Out', empty: 'Nothing yet. Add your cash sales and cash expenses.', delete: 'Delete',
+      note: 'Declared cash stays in your notebook. It does not change your bank balance.', error: 'Check the amount (1 to 200,000 DH).',
+    },
+    cash_categories: { sales: '🛒 Sale', other_income: '➕ Other income', supplies: '📦 Stock', rent: '🏠 Rent', salaries: '👷 Wages', fuel: '⛽ Fuel', transport: '🚕 Transport', utilities: '💡 Water, power', maintenance: '🔧 Repairs', personal: '👪 Home', other: '… Other' },
+    alerts: {
+      sales_drop: 'Your sales this month are lower than usual (about {pct}% less).',
+      upcoming_payment: 'Payment coming on {date}: {who}, {amount} DH.{ok}', upcoming_ok: ' You have enough.',
+      idle_cash: 'Your account stays well filled. You could set aside {weekly} DH a week.',
+      high_bank_fees: 'Bank fees this month: {amount} DH.',
+      many_cash_withdrawals: '{count} cash withdrawals this month ({amount} DH). That money is no longer tracked.',
+      mostly_cash_sales: '{pct}% of your sales come in cash.',
+      no_recent_deposit: 'No sales deposit for {days} days.',
+      declare_cash_reminder: 'No cash added for {days} days.',
+      best_month: 'Well done: {month} is your best sales month.',
+    },
+    advice: {
+      deposit_cash_or_collect: 'Deposit your cash or ask a client to pay.', collect_or_overdraft: 'I can prepare payment links or check an overdraft.',
+      delay_non_urgent_spending: 'Wait with purchases that can wait.', ask_refund: 'Ask the supplier for a refund.',
+      check_prices_or_supplier: 'Check prices or compare suppliers.', plan_stock_and_cash: 'Prepare stock and money early.',
+      celebrate_keep_going: 'Keep it up.', separate_home_and_shop: 'Keep home money and shop money apart.',
+      call_regular_clients_send_links: 'Call your regular clients or send payment links.', keep_money_ready: 'Keep this money on the account.',
+      set_aside_savings: 'Put a little aside each week.', ask_advisor_about_fees: 'Ask your advisor for a cheaper package.',
+      pay_suppliers_by_transfer: 'Pay suppliers by transfer: it is safer.', offer_qr_payment: 'Offer payment by QR code.',
+      deposit_cash_sales: 'Deposit your cash sales at the bank.', declare_cash_in_app: 'Add your cash in Mizan.',
+    },
+    action_types: { DECLARE_CASH_ENTRY: 'Save cash', REQUEST_CREDIT_CALLBACK: 'Get a call from a CIH advisor' },
+    action_why: { DECLARE_CASH_ENTRY: 'you told me about a cash payment.', REQUEST_CREDIT_CALLBACK: 'the purchase does not fit now; a CIH advisor can explain the loan. CIH decides.' },
+    result_cash: 'Saved in your cash notebook.', result_callback: 'Request sent: a CIH advisor will call you.',
+  },
+  ar: {
+    updated_on: 'تحدّث نهار {date} مع {time}', data_until: 'العمليات حتى {date}',
+    listen: '🔊 سمع', auto_read: 'قرا ليا الأجوبة بالصوت', no_voice: 'ما كاينش الصوت فهاد التيليفون.',
+    maybe: 'يمكن: ',
+    suggestions: ['واش نقدر نشري ماكينة ب 6000 درهم؟', 'بعت ب 300 درهم كاش', 'شحال صرفت على السلعة الشهر اللي فات؟', 'شحال السكور ديالي؟'],
+    cash: {
+      open: '💵 سجل الكاش', title: 'سجل الكاش', in: '⬇️ دخلو ليا فلوس', out: '⬆️ خلصت فلوس', amount: 'شحال (درهم)', category: 'على ياش؟', date: 'النهار',
+      save: 'سجل', saved: 'تسجل ✓', book: 'الكاش المسجل (30 يوم)', received: 'دخل', paid: 'خرج', empty: 'ما مسجل والو. زيد البيع والمصاريف بالكاش.', delete: 'مسح',
+      note: 'الكاش المسجل كيبقى فالكارني ديالك. ما كيبدلش الحساب ديال البنك.', error: 'شوف المبلغ (من 1 حتى 200000 درهم).',
+    },
+    cash_categories: { sales: '🛒 بيع', other_income: '➕ دخل آخر', supplies: '📦 السلعة', rent: '🏠 الكرا', salaries: '👷 الخلصة', fuel: '⛽ ليصانص', transport: '🚕 النقل', utilities: '💡 الما والضو', maintenance: '🔧 الإصلاح', personal: '👪 الدار', other: '… أخرى' },
+    alerts: {
+      sales_drop: 'المبيعات ديال هاد الشهر قل من العادة (تقريبا {pct}% قل).',
+      upcoming_payment: 'خلصة جاية نهار {date}: {who}، {amount} درهم.{ok}', upcoming_ok: ' عندك اللي يكفي.',
+      idle_cash: 'الحساب ديالك عامر مزيان. تقدر تخبي {weekly} درهم فالسيمانة.',
+      high_bank_fees: 'مصاريف البنك هاد الشهر: {amount} درهم.',
+      many_cash_withdrawals: '{count} ديال المرات سحبتي الكاش هاد الشهر ({amount} درهم). هاد الفلوس ما بقاتش متبعة.',
+      mostly_cash_sales: '{pct}% من المبيعات ديالك كتجي كاش.',
+      no_recent_deposit: 'ما حطيتي حتى مبيعات فالبنك هادي {days} يوم.',
+      declare_cash_reminder: 'ما سجلتي حتى كاش هادي {days} يوم.',
+      best_month: 'برافو: {month} هو أحسن شهر ديال المبيعات.',
+    },
+    advice: {
+      deposit_cash_or_collect: 'حط الكاش فالبنك ولا طلب من شي كليان يخلص.', collect_or_overdraft: 'نقدر نوجد ليك لينكات ديال الخلاص ولا نشوف ديكوفير.',
+      delay_non_urgent_spending: 'أخر الشريات اللي تقدر تتسنى.', ask_refund: 'طلب من المورد يرجع ليك الفلوس.',
+      check_prices_or_supplier: 'شوف الأثمنة ولا قارن بين الموردين.', plan_stock_and_cash: 'وجد السلعة والفلوس من دابا.',
+      celebrate_keep_going: 'زيد هكا.', separate_home_and_shop: 'فرق فلوس الدار على فلوس الحانوت.',
+      call_regular_clients_send_links: 'عيط على الكليان ديالك ولا صيفط لينكات ديال الخلاص.', keep_money_ready: 'خلي هاد الفلوس فالحساب.',
+      set_aside_savings: 'خبي شوية كل سيمانة.', ask_advisor_about_fees: 'سول المستشار على عرض أرخص.',
+      pay_suppliers_by_transfer: 'خلص الموردين بالفيرمان: أحسن وآمن.', offer_qr_payment: 'خلي الكليان يخلصو بـ QR.',
+      deposit_cash_sales: 'حط مبيعات الكاش فالبنك.', declare_cash_in_app: 'سجل الكاش ديالك ف ميزان.',
+    },
+    action_types: { DECLARE_CASH_ENTRY: 'سجل الكاش', REQUEST_CREDIT_CALLBACK: 'مستشار CIH يعيط ليك' },
+    action_why: { DECLARE_CASH_ENTRY: 'قلتي ليا على خلصة بالكاش.', REQUEST_CREDIT_CALLBACK: 'الشرية ما دازتش دابا؛ مستشار CIH يقدر يشرح ليك الكريدي. CIH هي اللي كتقرر.' },
+    result_cash: 'تسجل فالكارني ديال الكاش.', result_callback: 'الطلب تصيفط: مستشار CIH غادي يعيط ليك.',
+  },
+};
+const deepMerge = (target, src) => {
+  for (const [k, v] of Object.entries(src)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) target[k] = deepMerge({ ...(target[k] || {}) }, v);
+    else target[k] = v;
+  }
+  return target;
+};
+deepMerge(fr, EXTRA.fr);
+deepMerge(en, EXTRA.en);
+deepMerge(ar, EXTRA.ar);
+deepMerge(tzm, EXTRA.fr);
+deepMerge(tzm, { listen: '🔊 ⵙⵍ', cash: { open: '💵 Cash' } });
+
 export const STRINGS = { ar, fr, en, tzm };
 export const UI_LANGS = ['ar', 'fr', 'en', 'tzm'];
 

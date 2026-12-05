@@ -118,6 +118,24 @@
     </form>
   </dialog>
 
+  <dialog id="cash-dialog">
+    <form method="dialog" id="cash-form" autocomplete="off">
+      <h3 id="cash-title"></h3>
+      <div class="big-choices" id="cash-dir" role="group"></div>
+      <label class="field"><span id="cash-amount-label"></span>
+        <input id="cash-amount" inputmode="decimal" maxlength="9" required dir="ltr">
+      </label>
+      <p class="field-label" id="cash-cat-label"></p>
+      <div class="cat-choices" id="cash-cats" role="group"></div>
+      <p class="hint" id="cash-note"></p>
+      <p class="error" id="cash-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-quiet" id="cash-cancel"></button>
+        <button type="submit" class="btn btn-primary" id="cash-save"></button>
+      </div>
+    </form>
+  </dialog>
+
   <script type="module" src="app.js"></script>
 </body>
 </html>

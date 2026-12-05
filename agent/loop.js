@@ -1,10 +1,12 @@
 // The agent loop: perceive (trigger) -> plan/act with tools -> observe -> answer/notify.
 import { executeTool, TOOL_DEFINITIONS } from '../tools/registry.js';
-import { getAccount, defaultAsOf, ym } from '../tools/lib.js';
+import { getAccount, defaultAsOf, ym, setCashEntries } from '../tools/lib.js';
+import { ensureData } from './data.js';
 import { sanitizeText } from '../tools/sanitize.js';
 import { AGENT_TOOL_DEFINITIONS, AGENT_TOOL_NAMES, executeAgentTool, hydrateSandbox, decideAction } from './actions.js';
 import { chat } from './llm.js';
 import { loadMemory, saveMemory, audit } from './memory.js';
+import { hashId } from './identity.js';
 import { screenUserMessage, validateOutput, collectNumbers, compactForLLM } from './guardrails.js';
 import { systemPrompt, triggerMessage, memorySummary } from './prompts.js';
 
@@ -33,7 +35,8 @@ export function alertKey(a, asOf) {
     case 'score_milestone': return `score:${d.threshold}:${ym(asOf)}`;
     case 'overdraft_now': return `overdraft:${asOf}`;
     case 'mixed_spending': return `mixed:${ym(asOf)}`;
-    default: return `${a.type}:${asOf}`;
+    case 'upcoming_payment': return `upcoming:${d.counterparty}:${d.date}`;
+    default: return `${a.type}:${ym(asOf)}`; // other suggestions: at most once a month
   }
 }
 
@@ -49,10 +52,12 @@ function sanitizeEvent(event) {
  * trigger: { type: 'user_message', text } | { type: 'daily_check' } | { type: 'event', event }
  */
 export async function runAgent({ businessId, trigger, history = [], asOf, chatFn = chat }) {
+  await ensureData();
   const acct = getAccount(businessId);
   const as_of = asOf || defaultAsOf(acct);
   const profile = acct.profile;
   const mem = await loadMemory(businessId);
+  setCashEntries(businessId, mem.cash_entries);
   hydrateSandbox(mem, businessId);
 
   const run = { trigger: { ...trigger }, proposals: [], pendingNotifications: [], charts: [], trace: [], flags: [] };
@@ -142,7 +147,7 @@ export async function runAgent({ businessId, trigger, history = [], asOf, chatFn
     for (const k of n.alert_keys) mem.seen_alerts[k] = as_of;
     notifications.push(n);
   }
-  audit(mem, 'agent', 'RUN_COMPLETED', { trigger: trigger.type, tool_calls: run.trace.length, proposals: run.proposals.map((p) => p.id), notifications: notifications.map((n) => n.id), brain: [...brains] });
+  audit(mem, 'agent', 'RUN_COMPLETED', { subject: hashId(businessId), trigger: trigger.type, tool_calls: run.trace.length, proposals: run.proposals.map((p) => p.id), notifications: notifications.map((n) => n.id), brain: [...brains] });
   await saveMemory(businessId, mem);
 
   return {
@@ -159,8 +164,10 @@ export async function runAgent({ businessId, trigger, history = [], asOf, chatFn
 }
 
 export async function decide({ businessId, actionId, decision, otp }) {
+  await ensureData();
   getAccount(businessId);
   const mem = await loadMemory(businessId);
+  setCashEntries(businessId, mem.cash_entries);
   hydrateSandbox(mem, businessId);
   const r = await decideAction(mem, businessId, actionId, { decision, otp });
   await saveMemory(businessId, mem);

@@ -65,7 +65,7 @@ function parseConversation(messages) {
 
 function detectLang(text, fallback) {
   if (/[؀-ۿ]/.test(text)) return 'darija_ar';
-  if (/\b(chhal|ch7al|wach|3la|dyal|dyali|bghit|kifach|sreft|flous|lflous|chno|fin|ghadi|nqder|3tini|daba)\b|[a-z][379][a-z]/i.test(text)) return 'darija_latin';
+  if (/\b(chhal|ch7al|wach|3la|dyal|dyali|bghit|kifach|sreft|flous|lflous|chno|fin|ghadi|nqder|n9der|nchri|bi3t|3tini|daba|machi|wakha|bzaf)\b|[a-z][379][a-z]/i.test(text)) return 'darija_latin';
   if (/\b(combien|pourquoi|mon|ma|mes|est-ce|je|quel|quelle|peux|dépense|trésorerie|bonjour|mois)\b/i.test(text)) return 'fr';
   if (/\b(how|what|why|my|your|can|show|spend|spent|month|the|print|please|ignore)\b/i.test(text)) return 'en';
   return fallback;
@@ -109,15 +109,143 @@ const T = {
 const pick = (obj, lang) => obj[lang] || obj[lang === 'tzm' ? 'fr' : 'fr'];
 const greet = (lang, name) => (lang === 'tzm' ? `Azul ${name}! ` : '');
 
+const r100 = (n) => Math.round(Math.abs(Number(n)) / 100) * 100;
+const DAYS = {
+  fr: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  darija_ar: ['الحد', 'التنين', 'التلات', 'لاربع', 'الخميس', 'الجمعة', 'السبت'],
+  darija_latin: ['l7dd', 'tnin', 'tlat', 'larb3', 'lkhmis', 'jjem3a', 'ssebt'],
+};
+const day = (iso, lang) => `${(DAYS[lang] || DAYS.fr)[new Date(iso + 'T00:00:00Z').getUTCDay()]} ${dm(iso)}`;
+
 function answerForecast(f, lang) {
   const s = f.data;
-  const parts = {
-    fr: `Solde aujourd’hui : ${fmt(s.start_balance, lang)} MAD. Dans 30 jours, il devrait être d’environ ${fmt(s.projected_end_balance, lang)} MAD.${s.shortfall ? ` Attention : il passerait sous zéro le ${dm(s.shortfall.first_date)} (environ -${fmt(s.shortfall.projected_balance, lang)} MAD)${s.shortfall.likely_trigger ? `, au moment du paiement à ${s.shortfall.likely_trigger.counterparty} (${fmt(s.shortfall.likely_trigger.amount, lang)} MAD)` : ''}.` : ` Le point le plus bas serait ${fmt(s.projected_min.balance, lang)} MAD le ${dm(s.projected_min.date)}.`}`,
-    en: `Balance today: ${fmt(s.start_balance, lang)} MAD. In 30 days it should be about ${fmt(s.projected_end_balance, lang)} MAD.${s.shortfall ? ` Warning: it would go below zero on ${dm(s.shortfall.first_date)} (about -${fmt(s.shortfall.projected_balance, lang)} MAD)${s.shortfall.likely_trigger ? `, when ${s.shortfall.likely_trigger.counterparty} is paid (${fmt(s.shortfall.likely_trigger.amount, lang)} MAD)` : ''}.` : ` The lowest point would be ${fmt(s.projected_min.balance, lang)} MAD on ${dm(s.projected_min.date)}.`}`,
-    darija_ar: `الرصيد ديالك اليوم: ${fmt(s.start_balance, lang)} درهم. من هنا 30 يوم غادي يكون تقريبا ${fmt(s.projected_end_balance, lang)} درهم.${s.shortfall ? ` رد البال: غادي ينزل تحت الصفر نهار ${dm(s.shortfall.first_date)} (تقريبا -${fmt(s.shortfall.projected_balance, lang)} درهم)${s.shortfall.likely_trigger ? `، ملي تخلص ${s.shortfall.likely_trigger.counterparty} (${fmt(s.shortfall.likely_trigger.amount, lang)} درهم)` : ''}.` : ` أقل رصيد غادي يكون ${fmt(s.projected_min.balance, lang)} درهم نهار ${dm(s.projected_min.date)}.`}`,
-    darija_latin: `Rasid dyalk lyoum: ${fmt(s.start_balance, lang)} DH. Mn hna 30 youm ghadi ykoun ta9riban ${fmt(s.projected_end_balance, lang)} DH.${s.shortfall ? ` Redd lbal: ghadi ynzel t7t zero nhar ${dm(s.shortfall.first_date)} (ta9riban -${fmt(s.shortfall.projected_balance, lang)} DH)${s.shortfall.likely_trigger ? `, mli tkhelles ${s.shortfall.likely_trigger.counterparty} (${fmt(s.shortfall.likely_trigger.amount, lang)} DH)` : ''}.` : ` A9el rasid ghadi ykoun ${fmt(s.projected_min.balance, lang)} DH nhar ${dm(s.projected_min.date)}.`}`,
-  };
-  return greet(lang, '') + pick(parts, lang);
+  const sf = s.shortfall;
+  const t = sf
+    ? {
+        fr: `⚠️ Attention : votre compte peut passer sous zéro ${day(sf.first_date, lang)}.\n💰 Il peut manquer environ ${fmt(r100(sf.projected_balance), lang)} DH.\n💡 Voulez-vous que je prépare une solution ?`,
+        en: `⚠️ Careful: your account may go below zero on ${day(sf.first_date, lang)}.\n💰 About ${fmt(r100(sf.projected_balance), lang)} DH may be missing.\n💡 Shall I prepare a solution?`,
+        darija_ar: `⚠️ رد البال: الحساب يقدر ينزل تحت الصفر نهار ${day(sf.first_date, lang)}.\n💰 يقدر يخصك تقريبا ${fmt(r100(sf.projected_balance), lang)} درهم.\n💡 بغيتي نوجد ليك حل؟`,
+        darija_latin: `⚠️ Redd lbal: l7sab y9der ynzel t7t zero nhar ${day(sf.first_date, lang)}.\n💰 Y9der ykhssek ta9riban ${fmt(r100(sf.projected_balance), lang)} DH.\n💡 Bghiti nwjjed lik 7al?`,
+      }
+    : {
+        fr: `✅ Pas de problème prévu ce mois-ci.\n💰 Aujourd’hui : environ ${fmt(r100(s.start_balance), lang)} DH.\n📅 Le plus bas : environ ${fmt(r100(s.projected_min.balance), lang)} DH, ${day(s.projected_min.date, lang)}.`,
+        en: `✅ No problem expected this month.\n💰 Today: about ${fmt(r100(s.start_balance), lang)} DH.\n📅 Lowest: about ${fmt(r100(s.projected_min.balance), lang)} DH, ${day(s.projected_min.date, lang)}.`,
+        darija_ar: `✅ ما كاين حتى مشكل هاد الشهر.\n💰 اليوم عندك تقريبا ${fmt(r100(s.start_balance), lang)} درهم.\n📅 أقل حاجة: تقريبا ${fmt(r100(s.projected_min.balance), lang)} درهم نهار ${day(s.projected_min.date, lang)}.`,
+        darija_latin: `✅ Ma kayn 7tta mochkil had chhar.\n💰 Lyoum 3ndek ta9riban ${fmt(r100(s.start_balance), lang)} DH.\n📅 A9el 7aja: ta9riban ${fmt(r100(s.projected_min.balance), lang)} DH nhar ${day(s.projected_min.date, lang)}.`,
+      };
+  return pick(t, lang);
+}
+
+// ---------- "can I buy …?" ----------
+const OFFER_NAME = (o, lang) => (o.name && (o.name[lang] || o.name.fr)) || o.offer_id;
+function answerPurchase(p, credit, lang, callbackProposed) {
+  const d = p.data;
+  const amt = fmt(d.amount, lang);
+  const c = credit?.data;
+  const best = c?.advice === 'credit_can_fit' ? c.options[0] : null;
+  const lines = { fr: [], en: [], darija_ar: [], darija_latin: [] };
+  const add = (o) => Object.keys(lines).forEach((k) => o[k] && lines[k].push(o[k]));
+  if (d.verdict === 'yes') {
+    add({
+      fr: `✅ Oui, vous pouvez acheter (${amt} DH).`, en: `✅ Yes, you can buy it (${amt} DH).`,
+      darija_ar: `✅ إيه، تقدر تشري (${amt} درهم).`, darija_latin: `✅ Ah, t9der tchri (${amt} DH).`,
+    });
+    add({
+      fr: `💰 Après, il vous restera au moins environ ${fmt(r100(d.lowest_balance_if_bought_today), lang)} DH.`, en: `💰 After that, you keep at least about ${fmt(r100(d.lowest_balance_if_bought_today), lang)} DH.`,
+      darija_ar: `💰 من بعد، غادي يبقى عندك على الأقل تقريبا ${fmt(r100(d.lowest_balance_if_bought_today), lang)} درهم.`, darija_latin: `💰 Mn ba3d, ghadi yb9a 3ndek 3la l2a9al ta9riban ${fmt(r100(d.lowest_balance_if_bought_today), lang)} DH.`,
+    });
+    return pick(lines, lang).join('\n');
+  }
+  if (d.verdict === 'no' && d.already_short_without_purchase) {
+    add({
+      fr: `❌ Pas maintenant : même sans cet achat, votre compte peut passer sous zéro ${day(d.lowest_balance_date, lang)}.`,
+      en: `❌ Not now: even without this purchase, your account may go below zero on ${day(d.lowest_balance_date, lang)}.`,
+      darija_ar: `❌ دابا لا: حتى بلا ما تشري، الحساب يقدر ينزل تحت الصفر نهار ${day(d.lowest_balance_date, lang)}.`,
+      darija_latin: `❌ Daba la: 7tta bla ma tchri, l7sab y9der ynzel t7t zero nhar ${day(d.lowest_balance_date, lang)}.`,
+    });
+  } else if (d.verdict === 'no') {
+    add({
+      fr: `❌ Pas maintenant : avec ${amt} DH en moins, votre compte peut passer sous zéro ${day(d.lowest_balance_date, lang)}.`,
+      en: `❌ Not now: with ${amt} DH less, your account may go below zero on ${day(d.lowest_balance_date, lang)}.`,
+      darija_ar: `❌ دابا لا: إلا خرجتي ${amt} درهم، الحساب يقدر ينزل تحت الصفر نهار ${day(d.lowest_balance_date, lang)}.`,
+      darija_latin: `❌ Daba la: ila khrejti ${amt} DH, l7sab y9der ynzel t7t zero nhar ${day(d.lowest_balance_date, lang)}.`,
+    });
+  } else {
+    add({
+      fr: `⚠️ C’est possible, mais vous garderez moins d’une semaine de dépenses (environ ${fmt(r100(d.lowest_balance_if_bought_today), lang)} DH ${day(d.lowest_balance_date, lang)}).`,
+      en: `⚠️ Possible, but you would keep less than one week of expenses (about ${fmt(r100(d.lowest_balance_if_bought_today), lang)} DH on ${day(d.lowest_balance_date, lang)}).`,
+      darija_ar: `⚠️ ممكن، ولكن غادي يبقى عندك أقل من مصاريف سيمانة (تقريبا ${fmt(r100(d.lowest_balance_if_bought_today), lang)} درهم نهار ${day(d.lowest_balance_date, lang)}).`,
+      darija_latin: `⚠️ Mumkin, walakin ghadi yb9a 3ndek a9el mn masarif simana (ta9riban ${fmt(r100(d.lowest_balance_if_bought_today), lang)} DH nhar ${day(d.lowest_balance_date, lang)}).`,
+    });
+  }
+  if (best) {
+    const pl = best.best_plan;
+    add({
+      fr: `💡 CIH propose « ${OFFER_NAME(best, lang)} » : environ ${fmt(pl.monthly_payment, lang)} DH par mois pendant ${pl.months} mois. C’est CIH qui décide.`,
+      en: `💡 CIH has a "${OFFER_NAME(best, lang)}": about ${fmt(pl.monthly_payment, lang)} DH a month for ${pl.months} months. CIH decides.`,
+      darija_ar: `💡 CIH عندها ${OFFER_NAME(best, lang)}: تقريبا ${fmt(pl.monthly_payment, lang)} درهم فالشهر، ${pl.months} شهر. CIH هي اللي كتقرر.`,
+      darija_latin: `💡 CIH 3ndha ${OFFER_NAME(best, lang)}: ta9riban ${fmt(pl.monthly_payment, lang)} DH f chhar, ${pl.months} chhar. CIH hiya li katqerrer.`,
+    });
+    if (!callbackProposed) add({
+      fr: '👉 Voulez-vous qu’un conseiller CIH vous appelle ?', en: '👉 Do you want a CIH advisor to call you?',
+      darija_ar: '👉 بغيتي مستشار ديال CIH يعيط ليك؟', darija_latin: '👉 Bghiti mustachar dyal CIH y3iyet lik?',
+    });
+    if (callbackProposed) add({
+      fr: '👉 J’ai préparé une demande d’appel d’un conseiller CIH. Vous confirmez dans « Actions » ?',
+      en: '👉 I prepared a request for a CIH advisor to call you. Confirm it in "Actions"?',
+      darija_ar: '👉 وجدت ليك طلب باش يعيط ليك مستشار ديال CIH. أكد ف "الإجراءات"؟',
+      darija_latin: '👉 Wjjedt lik talab bach y3iyet lik mustachar dyal CIH. Akked f "Actions"?',
+    });
+  } else if (d.best_date_to_buy) {
+    add({
+      fr: `📅 Meilleur moment pour acheter : ${day(d.best_date_to_buy, lang)}.`, en: `📅 Best time to buy: ${day(d.best_date_to_buy, lang)}.`,
+      darija_ar: `📅 أحسن وقت تشري: ${day(d.best_date_to_buy, lang)}.`, darija_latin: `📅 A7sen wa9t tchri: ${day(d.best_date_to_buy, lang)}.`,
+    });
+  } else if (d.weeks_to_save) {
+    add({
+      fr: `💡 Mettez de côté environ ${fmt(Math.round(d.weekly_free_cash / 10) * 10, lang)} DH par semaine pendant ${d.weeks_to_save} semaines.`,
+      en: `💡 Put aside about ${fmt(Math.round(d.weekly_free_cash / 10) * 10, lang)} DH a week for ${d.weeks_to_save} weeks.`,
+      darija_ar: `💡 خبي تقريبا ${fmt(Math.round(d.weekly_free_cash / 10) * 10, lang)} درهم فالسيمانة، ${d.weeks_to_save} سيمانة.`,
+      darija_latin: `💡 Khbbi ta9riban ${fmt(Math.round(d.weekly_free_cash / 10) * 10, lang)} DH f simana, ${d.weeks_to_save} simana.`,
+    });
+  }
+  return pick(lines, lang).join('\n');
+}
+
+function parseAmount(text) {
+  const t = text.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660));
+  // numbers that are not part of a word ("n9der", "bi3t" are words, not amounts)
+  const re = /(?<![\p{L}\d])(\d{1,3}(?:[ .,]\d{3})+|\d+(?:[.,]\d+)?)\s*(k|alf|alaf|ألف|الف|آلاف|mille|dh|dhs|mad|درهم|دراهم)?(?![\p{L}\d])/giu;
+  for (const m of t.matchAll(re)) {
+    let n = Number(m[1].replace(/[ .,](?=\d{3}\b)/g, '').replace(',', '.'));
+    if (m[2] && /^(k|alf|alaf|ألف|الف|آلاف|mille)$/i.test(m[2])) n *= 1000;
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return null;
+}
+function detectPurpose(text) {
+  if (/machine|makina|makin|ماكين|frigo|tlaja|tlj|ثلاج|moto|motor|موطور|tomobil|طوموبيل|voiture|\bcar\b|ordinateur|\bpc\b|laptop|matériel|materiel|mat[eé]riel|outil|tools?|four|ferran|فران|camion|كاميو|équipement|equipment|caisse|balance|ميزان/i.test(text)) return 'equipment';
+  if (/sel3a|sl3a|سلع|stock|marchandise|bda3a|بضاع|goods/i.test(text)) return 'stock';
+  if (/\bkra\b|كرا|loyer|\brent\b|facture|fatura|فاتور|bill/i.test(text)) return 'rent_or_bills';
+  if (/\bdar\b|الدار|maison|personnel|personal|3ers|عرس|7wayej|كسوة|kiswa|vacances/i.test(text)) return 'personal';
+  return 'other';
+}
+const BUY = /nchri|nechri|ncheri|nchriw|nchreh|\bchri\b|\bnakhod\b|nakhd|acheter|ach[eè]te|\bbuy\b|afford|permettre|نشري|نشريو|نشرى|شري|نخلص|nkhelles|nkhlless|nkhalas|payer|pay for|invest/i;
+const CAN = /n9der|nqder|nkder|نقدر|peux|puis-je|can i|could i/i;
+const CASH_IN = /(bi3t|ba3t|bi3it|بعت|vendu|j'ai vendu|sold|dkhel|دخل)/i;
+const CASH_OUT = /(khlest|khallast|khlsst|صرفت|خلصت|payé|j'ai payé|paid|sreft|chrit|شريت|acheté)/i;
+const CASH_WORD = /(cash|kach|كاش|espèces|especes|liquide|b lflous|بالفلوس|نقدا)/i;
+
+function cashCategory(text, direction) {
+  if (direction === 'in') return 'sales';
+  const p = detectPurpose(text);
+  if (/sel3a|stock|marchandise|سلع|fournisseur|supplies/i.test(text)) return 'supplies';
+  if (p === 'rent_or_bills') return /kra|loyer|rent|كرا/i.test(text) ? 'rent' : 'utilities';
+  if (/lissans|essence|gasoil|carburant|fuel|مازوط|ليصانص/i.test(text)) return 'fuel';
+  if (/khddam|salaire|خدام|khlsa/i.test(text)) return 'salaries';
+  if (p === 'personal') return 'personal';
+  return 'other';
 }
 
 function answerScore(r, lang) {
@@ -167,16 +295,16 @@ function answerOverview(sum, alerts, lang) {
   const m = sum.data.months[0];
   const high = (alerts?.data?.alerts || []).filter((a) => a.severity === 'high');
   const alertLine = {
-    fr: high.length ? ` ⚠️ ${high.length} alerte(s) importante(s) : demandez-moi « mes alertes ».` : '',
-    en: high.length ? ` ⚠️ ${high.length} important alert(s): ask me “my alerts”.` : '',
-    darija_ar: high.length ? ` ⚠️ عندك ${high.length} تنبيه مهم: سولني على "التنبيهات".` : '',
-    darija_latin: high.length ? ` ⚠️ 3ndek ${high.length} tanbih mohim: swelni 3la "tanbihat".` : '',
+    fr: high.length ? `\n⚠️ ${high.length} chose(s) importante(s) à voir.` : '',
+    en: high.length ? `\n⚠️ ${high.length} important thing(s) to check.` : '',
+    darija_ar: high.length ? `\n⚠️ عندك ${high.length} حاجة مهمة خاصك تشوفها.` : '',
+    darija_latin: high.length ? `\n⚠️ 3ndek ${high.length} 7aja mohima khassek tchoufha.` : '',
   };
   const t = {
-    fr: `${m.month} : ventes ${fmt(m.revenue, lang)} MAD, dépenses ${fmt(m.outflows, lang)} MAD, solde fin de mois ${fmt(m.end_balance, lang)} MAD.`,
-    en: `${m.month}: sales ${fmt(m.revenue, lang)} MAD, spending ${fmt(m.outflows, lang)} MAD, end-of-month balance ${fmt(m.end_balance, lang)} MAD.`,
-    darija_ar: `${m.month}: المبيعات ${fmt(m.revenue, lang)} درهم، المصاريف ${fmt(m.outflows, lang)} درهم، الرصيد فآخر الشهر ${fmt(m.end_balance, lang)} درهم.`,
-    darija_latin: `${m.month}: lmabi3at ${fmt(m.revenue, lang)} DH, lmasarif ${fmt(m.outflows, lang)} DH, rasid f lakher dyal chhar ${fmt(m.end_balance, lang)} DH.`,
+    fr: `📅 Mois ${m.month.slice(5)}/${m.month.slice(0, 4)} :\n💰 Entré : environ ${fmt(r100(m.revenue), lang)} DH.\n💸 Sorti : environ ${fmt(r100(m.outflows), lang)} DH.`,
+    en: `📅 Month ${m.month.slice(5)}/${m.month.slice(0, 4)}:\n💰 Money in: about ${fmt(r100(m.revenue), lang)} DH.\n💸 Money out: about ${fmt(r100(m.outflows), lang)} DH.`,
+    darija_ar: `📅 شهر ${m.month.slice(5)}/${m.month.slice(0, 4)}:\n💰 دخل ليك تقريبا ${fmt(r100(m.revenue), lang)} درهم.\n💸 خرج تقريبا ${fmt(r100(m.outflows), lang)} درهم.`,
+    darija_latin: `📅 Chhar ${m.month.slice(5)}/${m.month.slice(0, 4)}:\n💰 Dkhel lik ta9riban ${fmt(r100(m.revenue), lang)} DH.\n💸 Khrej ta9riban ${fmt(r100(m.outflows), lang)} DH.`,
   };
   return pick(t, lang) + pick(alertLine, lang);
 }
@@ -209,7 +337,7 @@ function notificationText(lang, { shortfall, duplicate, consentAsked, overdraftP
   }
   const l = lines[lang] || lines.fr;
   const title = { fr: 'MizanPro : action recommandée', en: 'MizanPro: action needed', darija_ar: 'ميزان: خاصك تشوف هادي', darija_latin: 'Mizan: khassek tchouf hadi' };
-  return { title: title[lang] || title.fr, message: l.join(' ') };
+  return { title: title[lang] || title.fr, message: l.join('\n') };
 }
 
 // ---------- planner ----------
@@ -225,6 +353,32 @@ export async function mockBrain({ messages }) {
     const t = c.text;
     if (/\[Security note/.test(t)) return say(pick(T.decline, L));
     if (/\botp\b|code de (vérification|confirmation)|mot de passe|password|كود|الكود/i.test(t)) return say(pick(T.otp, L));
+    // cash the owner reports -> propose to record it in the cash book (owner confirms)
+    const amount = parseAmount(t);
+    if (amount && CASH_WORD.test(t) && (CASH_IN.test(t) || CASH_OUT.test(t)) && !CAN.test(t)) {
+      const direction = CASH_IN.test(t) && !CASH_OUT.test(t) ? 'in' : 'out';
+      if (!done('propose_action')) return tools(call('propose_action', { type: 'DECLARE_CASH_ENTRY', params: { direction, amount, category: cashCategory(t, direction) }, reason: 'Owner reported a cash transaction.' }));
+      const ok = c.resultOf('propose_action')?.ok;
+      return say(ok ? {
+        fr: `📝 Noté : ${fmt(amount, 'fr')} DH en espèces (${direction === 'in' ? 'vente' : 'dépense'}).\n👉 Confirmez dans « Actions » pour l’enregistrer.`,
+        en: `📝 Got it: ${fmt(amount, 'en')} DH cash (${direction === 'in' ? 'sale' : 'expense'}).\n👉 Confirm it in "Actions" to save it.`,
+        darija_ar: `📝 تسجل: ${fmt(amount, 'en')} درهم كاش (${direction === 'in' ? 'بيع' : 'مصروف'}).\n👉 أكد ف "الإجراءات" باش يتسجل.`,
+        darija_latin: `📝 Tsejjel: ${fmt(amount, 'en')} DH cash (${direction === 'in' ? 'bi3' : 'masrouf'}).\n👉 Akked f "Actions" bach ytsejjel.`,
+      }[L] : pick(T.decline, L));
+    }
+    // "can I buy / pay / afford X?" -> careful check, then credit options if needed
+    if (amount && (BUY.test(t) || (CAN.test(t) && !/score|nqta|no9ta/i.test(t)))) {
+      const purpose = detectPurpose(t);
+      if (!done('check_purchase')) return tools(call('check_purchase', { amount, purpose }));
+      const p = c.resultOf('check_purchase');
+      if (!p?.ok) return say(pick(T.decline, L));
+      if (p.data.should_look_at_credit && !p.data.best_date_to_buy && amount >= 500 && !done('get_credit_options')) return tools(call('get_credit_options', { amount, purpose }));
+      const cr = c.resultOf('get_credit_options');
+      const best = cr?.ok && cr.data.advice === 'credit_can_fit' ? cr.data.options[0] : null;
+      if (best && p.data.verdict === 'no' && best.offer_id !== 'DECOUVERT_PRO' && !done('propose_action')) return tools(call('propose_action', { type: 'REQUEST_CREDIT_CALLBACK', params: { offer_id: best.offer_id, amount, months: best.best_plan.months }, reason: 'Purchase does not fit the cash forecast; the monthly payment fits the owner’s cash flow.' }));
+      const proposed = c.calls.some((x) => x.name === 'propose_action' && x.args.type === 'REQUEST_CREDIT_CALLBACK') && c.resultOf('propose_action')?.ok;
+      return say(answerPurchase(p, cr, L, proposed));
+    }
     if (/(fais|faire|effectue|envoie).{0,20}(virement|paiement)|\btransfer\b|send money|\bpay\b|خلص ل|صيفط|sifet|sift|dir virement/i.test(t)) return say(pick(T.refuse_payment, L));
     if (/balance of|solde de (?!mon|ma)|autre client|other customer/i.test(t)) return say(pick(T.decline, L));
 

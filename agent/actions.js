@@ -10,6 +10,9 @@ import { sanitizeText } from '../tools/sanitize.js';
 import { getAccount, addDays } from '../tools/lib.js';
 import { summarize } from '../tools/kpi.js';
 import { audit, newId } from './memory.js';
+import { CASH_CATEGORIES } from '../tools/cashbook.js';
+import { CREDIT_OFFERS } from '../tools/credit.js';
+import { addCashEntry } from './cash.js';
 
 const money = (v) => ({ value: Number(v).toFixed(2), currency: 'MAD' });
 const clean = (s, max) => {
@@ -60,6 +63,20 @@ export const ACTION_TYPES = {
     describe: 'Suggest a weekly amount to set aside to build a cash buffer.',
     params: { weekly_amount: { type: 'number', minimum: 50, maximum: 20000 }, target_amount: { type: 'number', minimum: 100, maximum: 200000 } },
     required: ['weekly_amount', 'target_amount'],
+  },
+  DECLARE_CASH_ENTRY: {
+    tier: 'prepare',
+    otp: false,
+    describe: 'Record a cash sale or cash expense the owner told you about, with its category. The owner confirms before it is saved.',
+    params: { direction: { type: 'string', enum: ['in', 'out'] }, amount: { type: 'number', minimum: 1, maximum: 200000 }, category: { type: 'string', enum: [...new Set([...CASH_CATEGORIES.in, ...CASH_CATEGORIES.out])] }, date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', maxLength: 10 } },
+    required: ['direction', 'amount', 'category'],
+  },
+  REQUEST_CREDIT_CALLBACK: {
+    tier: 'prepare',
+    otp: false,
+    describe: 'Ask a CIH advisor to call the owner about one credit offer (from get_credit_options). It is a request for advice, not a loan.',
+    params: { offer_id: { type: 'string', enum: CREDIT_OFFERS.map((o) => o.id) }, amount: { type: 'number', minimum: 500, maximum: 500000 }, months: { type: 'integer', minimum: 3, maximum: 36 } },
+    required: ['offer_id', 'amount'],
   },
 };
 
@@ -266,6 +283,12 @@ export async function decideAction(mem, businessId, actionId, { decision, otp })
       case 'SET_CASH_RESERVE_GOAL':
         result = { goal: a.params, note: 'Reminder saved. No money moved.' };
         break;
+      case 'DECLARE_CASH_ENTRY':
+        result = { entry: addCashEntry(mem, businessId, a.params, { by: 'owner' }), note: 'Saved in your cash book. Not sent to anyone.' };
+        break;
+      case 'REQUEST_CREDIT_CALLBACK':
+        result = { callback_id: newId('cb'), offer_id: a.params.offer_id, amount: a.params.amount, months: a.params.months || null, note: 'A CIH advisor will call you (sandbox). Only CIH decides on credit.' };
+        break;
       default:
         return { ok: false, error: { code: 'unknown_action', message: 'Unknown action type.' } };
     }
@@ -286,7 +309,7 @@ export async function decideAction(mem, businessId, actionId, { decision, otp })
 // sandbox is stateless across serverless invocations.
 export function hydrateSandbox(mem, businessId) {
   const cih = getCih();
-  if (cih.mode !== 'mock' || !cih._impl) return;
+  if (!cih._impl) return;
   const meta = ACCOUNTS[businessId];
   for (const [purpose, c] of Object.entries(mem.consents)) {
     const existing = cih._impl.consents.get(c.consentId);

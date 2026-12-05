@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { hashId } from './identity.js';
 
 const FILE = process.env.MIZAN_STATE_FILE || join(tmpdir(), 'mizanpro-state.json');
 
@@ -16,6 +17,8 @@ const empty = () => ({
   tasks: [], // { id, title, status, note, updated_at }
   seen_alerts: {}, // alert key -> first notified date
   processed_events: [], // webhook event ids (dedupe)
+  cash_entries: [], // cash the owner declared: { id, date, direction, amount, category, created_at }
+  last_sync: null, // last batch import of CIH data
   audit: [], // { at, actor, action, detail, hash, prev }
 });
 
@@ -47,12 +50,12 @@ export async function loadMemory(businessId) {
   let rec = null;
   if (store) {
     try {
-      rec = await store.get(businessId, { type: 'json' });
+      rec = await store.get(hashId(businessId), { type: 'json' });
     } catch {
       blobStore = null; // Blobs not available (e.g. local dev without a linked site): use the file store
-      rec = readFileState()[businessId] || null;
+      rec = readFileState()[hashId(businessId)] || null;
     }
-  } else rec = readFileState()[businessId] || null;
+  } else rec = readFileState()[hashId(businessId)] || null;
   return { ...empty(), ...(rec || {}) };
 }
 
@@ -65,13 +68,13 @@ export async function saveMemory(businessId, mem) {
   const store = await blobs();
   if (store) {
     try {
-      return await store.setJSON(businessId, mem);
+      return await store.setJSON(hashId(businessId), mem);
     } catch {
       blobStore = null;
     }
   }
   const all = readFileState();
-  all[businessId] = mem;
+  all[hashId(businessId)] = mem; // stored under a keyed hash, never the raw username
   writeFileSync(FILE, JSON.stringify(all));
 }
 

@@ -5,6 +5,9 @@
 //   mock  (default) — an in-process CIH sandbox: same paths, envelopes and error codes as the contract,
 //                     serving MizanPro's synthetic accounts. No network.
 //   http            — real HTTP calls to a CIH sandbox mock (e.g. Prism on http://127.0.0.1:4010) using OAuth2.
+//   proxy           — account data (balance, transactions) read through CIH's read-only data proxy in
+//                     front of the operational DB, addressed by an HMAC-hashed serialized username
+//                     (cih/proxy.js). Other services (consent, financing, links) use the gateway or the mock.
 //
 // All data is fictitious. Nothing here touches production banking services.
 import { randomUUID } from 'node:crypto';
@@ -12,6 +15,7 @@ import { loadData, getAccount, addDays } from '../tools/lib.js';
 import { forecastCash } from '../tools/forecast.js';
 import { computeScore } from '../tools/score.js';
 import { summarize } from '../tools/kpi.js';
+import { ProxyCih } from './proxy.js';
 
 export const BASE_PATH = '/gateway/external/baas-pro/1.0';
 export const SANDBOX_OTP = '123456';
@@ -51,10 +55,12 @@ const shortId = (prefix) => `${prefix}_${randomUUID().replace(/-/g, '').slice(0,
 // status: functional (works end-to-end in the prototype), simulated (contract-exact mock), future (designed, not built)
 export function integrationStatus(mode = process.env.CIH_MODE || 'mock') {
   const sim = mode === 'http' ? 'functional (CIH sandbox mock)' : 'simulated';
+  const viaProxy = mode === 'proxy' ? 'functional (read-only proxy, hashed username)' : sim;
   return [
+    { service: 'CIH data proxy (operational DB replica)', path: 'GET /v1/subjects/{hmac(serialized username)}/…', use: 'Read balance and transactions without sending any username or account number', status: mode === 'proxy' ? 'functional' : 'functional (tested; turn on with CIH_MODE=proxy)' },
     { service: 'getOauth2Token', path: '/invoke/pub.apigateway.oauth2/getAccessToken', use: 'Scoped bearer token per call', status: sim },
-    { service: 'GetAccountTransactions', path: '/accounts/{accountId}/transactions', use: 'Source of every KPI, score and alert', status: sim },
-    { service: 'GetAccountBalance', path: '/accounts/{accountId}/balance', use: 'Live balance and authorised overdraft', status: sim },
+    { service: 'GetAccountTransactions', path: '/accounts/{accountId}/transactions', use: 'Source of every KPI, score and alert', status: viaProxy },
+    { service: 'GetAccountBalance', path: '/accounts/{accountId}/balance', use: 'Live balance and authorised overdraft', status: viaProxy },
     { service: 'CreateConsent', path: '/consent', use: 'Owner opt-in before analysis and scoring', status: sim },
     { service: 'GetCashFlowForecast', path: '/insights/cash-flow-forecast', use: 'CIH forecast shown next to MizanPro’s', status: sim },
     { service: 'GetSectorBenchmarks', path: '/insights/sector-benchmarks', use: '“You vs your sector” insights', status: sim },
@@ -63,8 +69,7 @@ export function integrationStatus(mode = process.env.CIH_MODE || 'mock') {
     { service: 'CreatePaymentLink', path: '/payment-links', use: 'Agent prepares links to collect from clients', status: sim },
     { service: 'CreateQrCode', path: '/qr-codes', use: 'In-shop QR collection', status: sim },
     { service: 'CheckIban', path: '/iban-check', use: 'Verify a supplier before any payment', status: sim },
-    { service: 'Webhooks (transaction.created, payment_link.paid…)', path: 'POST /api/webhook', use: 'Wake the agent on new events; HMAC SHA-256 verified', status: 'functional (signature verified with CIH test vector)' },
-    { service: 'CreateWebhookSubscription', path: '/webhooks/subscriptions', use: 'Register MizanPro’s webhook URL', status: 'future' },
+    { service: 'Batch scheduler (nightly import + 08:00 check)', path: 'Netlify scheduled function', use: 'Pulls new transactions through the proxy and runs the agent every morning', status: 'functional' },
     { service: 'Wallet API — GetClientHistoric / merchant QR', path: '/gateway/external/wallets/1.0/wallet/operations', use: 'Merchant wallet flows for small shops (e.g. Hanout Idder)', status: 'future' },
     { service: 'Payments (CreateInstantPayment, CreateTransfer)', path: '/payments/*', use: 'Deliberately NOT exposed to the agent', status: 'excluded by design' },
   ];
@@ -293,15 +298,19 @@ let singleton = null;
 export function getCih() {
   if (singleton) return singleton;
   const mode = process.env.CIH_MODE || 'mock';
-  const impl = mode === 'http' ? new HttpCih({ baseUrl: process.env.CIH_BASE_URL || 'http://127.0.0.1:4010', clientId: process.env.CIH_CLIENT_ID, clientSecret: process.env.CIH_CLIENT_SECRET }) : new MockCih();
+  const useHttp = mode === 'http' || (mode === 'proxy' && process.env.CIH_BASE_URL);
+  const impl = useHttp ? new HttpCih({ baseUrl: process.env.CIH_BASE_URL || 'http://127.0.0.1:4010', clientId: process.env.CIH_CLIENT_ID, clientSecret: process.env.CIH_CLIENT_SECRET }) : new MockCih();
+  const proxy = mode === 'proxy' ? new ProxyCih({ baseUrl: process.env.CIH_PROXY_URL || 'http://127.0.0.1:4020' }) : null;
   const call = (method, path, opts) => impl.request(method, path, opts);
   const idem = () => ({ 'Idempotency-Key': randomUUID() });
   singleton = {
     mode,
-    _impl: mode === 'mock' ? impl : null,
+    _impl: useHttp ? null : impl,
     accountFor: (businessId) => ACCOUNTS[businessId] || null,
-    getAccountBalance: (accountId) => call('GET', `/accounts/${accountId}/balance`),
-    getAccountTransactions: (accountId, q = {}) => call('GET', `/accounts/${accountId}/transactions`, { query: q }),
+    // Data reads: `ref` is the accountId (mock/http) or the session business id (proxy, hashed inside).
+    dataRef: (businessId) => (proxy ? businessId : ACCOUNTS[businessId].accountId),
+    getAccountBalance: (ref) => (proxy ? proxy.getAccountBalance(ref) : call('GET', `/accounts/${ref}/balance`)),
+    getAccountTransactions: (ref, q = {}) => (proxy ? proxy.getAccountTransactions(ref, q) : call('GET', `/accounts/${ref}/transactions`, { query: q })),
     createConsent: (body) => call('POST', '/consent', { body }),
     getCashFlowForecast: (q) => call('GET', '/insights/cash-flow-forecast', { query: q }),
     getSectorBenchmarks: (q) => call('GET', '/insights/sector-benchmarks', { query: q }),

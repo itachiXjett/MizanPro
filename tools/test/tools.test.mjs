@@ -151,7 +151,7 @@ test('every tool definition is read-only and has a strict schema', () => {
   for (const t of TOOL_DEFINITIONS) {
     assert.equal(t.input_schema.additionalProperties, false, t.name);
     assert.doesNotMatch(t.name, /transfer|pay|send|update|delete|create/);
-    assert.equal(executeTool(t.name, t.name === 'get_transactions' ? { from: '2026-11-01', to: '2026-11-30' } : t.name === 'build_chart_spec' ? { metric: 'revenue' } : {}, S).ok, true, t.name);
+    assert.equal(executeTool(t.name, t.name === 'get_transactions' ? { from: '2026-11-01', to: '2026-11-30' } : t.name === 'build_chart_spec' ? { metric: 'revenue' } : ['check_purchase', 'get_credit_options'].includes(t.name) ? { amount: 6000 } : {}, S).ok, true, t.name);
   }
 });
 
@@ -186,4 +186,61 @@ test('chart specs are plain data from an allowlist', () => {
   const fc = run('build_chart_spec', { metric: 'cash_forecast' }, 'biz_fatima');
   assert.equal(fc.x.length, 30);
   assert.equal(fc.annotations[0].x, '2026-12-05');
+});
+
+// ---------- purchase check, credit options, cash book, careful alerts ----------
+const { executeTool: runTool } = await import('../registry.js');
+
+test('purchase check: Fatima cannot buy a 6,000 MAD machine now; credit offer fits her cash flow', () => {
+  const p = runTool('check_purchase', { amount: 6000, purpose: 'equipment' }, { business_id: 'biz_fatima' });
+  assert.equal(p.ok, true);
+  assert.equal(p.data.verdict, 'no');
+  assert.ok(p.data.missing_to_stay_safe > 0);
+  assert.equal(p.data.should_look_at_credit, true);
+  const c = runTool('get_credit_options', { amount: 6000, purpose: 'equipment' }, { business_id: 'biz_fatima' });
+  assert.equal(c.data.advice, 'credit_can_fit');
+  assert.equal(c.data.options[0].offer_id, 'TPE_EQUIPEMENT');
+  assert.ok(c.data.options[0].best_plan.monthly_payment <= c.data.max_safe_monthly_payment);
+});
+
+test('purchase check: small purchase is a clear yes; verdict never yes if the cautious path breaks the cushion', () => {
+  const p = runTool('check_purchase', { amount: 100 }, { business_id: 'biz_cafe' });
+  assert.equal(p.data.verdict, 'yes');
+  for (const b of ['biz_fatima', 'biz_hanout', 'biz_cafe', 'biz_taxi']) for (const amount of [500, 3000, 6000, 20000]) {
+    const d = runTool('check_purchase', { amount }, { business_id: b }).data;
+    if (d.verdict === 'yes') assert.ok(d.lowest_balance_if_bought_today >= d.safety_cushion);
+    if (d.verdict === 'no') assert.ok(d.lowest_balance_if_bought_today < 0);
+  }
+});
+
+test('credit options: never for personal spending; too-heavy payments say save instead', () => {
+  const personal = runTool('get_credit_options', { amount: 6000, purpose: 'personal' }, { business_id: 'biz_cafe' });
+  assert.equal(personal.data.options.length, 0);
+  assert.equal(personal.data.advice, 'no_credit_for_personal');
+  const huge = runTool('get_credit_options', { amount: 100000, purpose: 'equipment' }, { business_id: 'biz_taxi' });
+  assert.equal(huge.data.advice, 'repayment_too_heavy_save_instead');
+});
+
+test('cash book: declared cash is reported separately and never changes the bank balance', async () => {
+  const { setCashEntries } = await import('../lib.js');
+  const before = runTool('forecast_cash', {}, { business_id: 'biz_taxi' }).data.start_balance;
+  setCashEntries('biz_taxi', [{ id: 'c1', date: '2026-11-29', direction: 'in', amount: 300, category: 'sales', created_at: '2026-11-29T10:00:00Z' }, { id: 'c2', date: '2026-11-30', direction: 'out', amount: 120, category: 'fuel', created_at: '2026-11-30T10:00:00Z' }]);
+  const book = runTool('get_cash_book', {}, { business_id: 'biz_taxi' }).data;
+  assert.equal(book.cash_in, 300);
+  assert.equal(book.cash_out, 120);
+  assert.equal(book.net, 180);
+  assert.equal(runTool('forecast_cash', {}, { business_id: 'biz_taxi' }).data.start_balance, before);
+  setCashEntries('biz_taxi', []);
+});
+
+test('alerts carry a suggestion, a confidence and a notify policy; low-severity ones are never pushed', () => {
+  for (const b of ['biz_fatima', 'biz_hanout', 'biz_cafe', 'biz_taxi']) {
+    for (const a of runTool('detect_alerts', {}, { business_id: b }).data.alerts) {
+      assert.ok(['high', 'medium', 'low'].includes(a.confidence), a.type);
+      assert.ok(a.suggestion, a.type);
+      if (['low', 'info', 'positive'].includes(a.severity)) assert.equal(a.may_notify, false, a.type);
+    }
+  }
+  const types = new Set(['biz_fatima', 'biz_hanout', 'biz_cafe', 'biz_taxi'].flatMap((b) => runTool('detect_alerts', {}, { business_id: b }).data.alerts.map((a) => a.type)));
+  assert.ok(types.size >= 8, [...types].join(','));
 });

@@ -185,3 +185,68 @@ test('ledger rebuilt from CIH GetAccountTransactions + GetAccountBalance matches
   assert.deepEqual(fatima.map((t) => t.balance_after), source.map((t) => t.balance_after));
   assert.equal(store.businesses.find((b) => b.business_id === 'biz_cafe').opening_balance, 9000);
 });
+
+test('usernames are stored and logged only as keyed hashes', async () => {
+  const { hashId } = await import('../identity.js');
+  const raw = readFileSync(process.env.MIZAN_STATE_FILE, 'utf8');
+  for (const id of ['biz_fatima', 'biz_cafe', 'biz_hanout', 'biz_taxi']) assert.doesNotMatch(raw, new RegExp(`"${id}"`));
+  assert.match(raw, new RegExp(hashId('biz_fatima')));
+  assert.notEqual(hashId('biz_fatima'), hashId('biz_cafe'));
+  const prev = process.env.MIZAN_ID_SALT;
+  process.env.MIZAN_ID_SALT = 'another-secret';
+  assert.notEqual(hashId('biz_fatima'), (await import('../identity.js')).hashId.call(null, 'x'));
+  const withOtherSalt = hashId('biz_fatima');
+  process.env.MIZAN_ID_SALT = prev ?? '';
+  if (!prev) delete process.env.MIZAN_ID_SALT;
+  assert.notEqual(withOtherSalt, hashId('biz_fatima'));
+});
+
+// ---------- purchase questions, cash declarations, careful wording ----------
+test('"wach n9der nchri machine b 6000": the agent checks the purchase, then suggests a CIH credit that fits, in simple Darija', async () => {
+  const r = await runAgent({ businessId: 'biz_fatima', trigger: { type: 'user_message', text: 'wach n9der nchri machine b 6000' } });
+  const tools = r.trace.map((x) => x.tool);
+  assert.deepEqual(tools.slice(0, 2), ['check_purchase', 'get_credit_options']);
+  assert.deepEqual(r.trace[0].args, { amount: 6000, purpose: 'equipment' });
+  assert.match(r.reply, /^❌/);
+  assert.match(r.reply, /CIH/);
+  assert.ok(r.reply.split('\n').length <= 4, 'short answer');
+  assert.ok(!r.flags.includes('output_blocked'));
+});
+
+test('the agent suggests waiting (not credit) when a better date exists, and never credit for personal spending', async () => {
+  const wait = await runAgent({ businessId: 'biz_taxi', trigger: { type: 'user_message', text: 'wach n9der nchri moto b 6000' } });
+  assert.ok(!wait.trace.some((x) => x.tool === 'get_credit_options'));
+  assert.match(wait.reply, /📅/);
+  const personal = await runAgent({ businessId: 'biz_fatima', trigger: { type: 'user_message', text: 'wach n9der nchri 7wayej l dar b 6000' } });
+  assert.ok(!personal.trace.some((x) => x.tool === 'get_credit_options'));
+  assert.doesNotMatch(personal.reply, /kridi|crédit|credit/i);
+});
+
+test('cash told in chat becomes a pending cash entry; after owner approval it is in the cash book', async () => {
+  const r = await runAgent({ businessId: 'biz_taxi', trigger: { type: 'user_message', text: 'bi3t b 350 cash lyoum' } });
+  const a = r.proposals.find((p) => p.type === 'DECLARE_CASH_ENTRY');
+  assert.ok(a);
+  assert.deepEqual({ d: a.params.direction, amt: a.params.amount, c: a.params.category }, { d: 'in', amt: 350, c: 'sales' });
+  const before = (await getState('biz_taxi')).cash_book.cash_in;
+  const d = await decide({ businessId: 'biz_taxi', actionId: a.id, decision: 'approve' });
+  assert.equal(d.ok, true);
+  const s = await getState('biz_taxi');
+  assert.equal(s.cash_book.cash_in, before + 350);
+  assert.ok(s.cash_book.updated_at);
+});
+
+test('every KPI on the dashboard says when it was last updated', async () => {
+  const s = await getState('biz_cafe');
+  for (const x of [s.kpis.balance, s.kpis.last_month, s.score, s.forecast, ...Object.values(s.charts)]) assert.ok(x.updated_at && !Number.isNaN(Date.parse(x.updated_at)));
+  assert.ok(s.alerts_updated_at);
+  assert.equal(s.freshness.bank_data_until, '2026-11-30');
+});
+
+test('output validator blocks blaming, scary or pushy credit wording', () => {
+  const v = (t) => validateOutput(t, { allowedNumbers: new Set() }).ok;
+  assert.equal(v('Vous allez faire faillite.'), false);
+  assert.equal(v('Khod kridi daba!'), false);
+  assert.equal(v('Prenez un crédit maintenant.'), false);
+  assert.equal(v('C’est garanti, sans risque.'), false);
+  assert.equal(v('✅ T9der tchri.'), true);
+});

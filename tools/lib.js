@@ -78,8 +78,16 @@ export function loadData({ dir = DEFAULT_DIR, businesses, transactions } = {}) {
   const byBiz = new Map(b.map((x) => [x.business_id, []]));
   for (const tx of t) byBiz.get(tx.business_id)?.push(tx);
   for (const arr of byBiz.values()) arr.sort((x, y) => (x.date === y.date ? (x.id < y.id ? -1 : 1) : x.date < y.date ? -1 : 1));
-  store = { businesses: b, byBiz };
+  store = { businesses: b, byBiz, loaded_at: new Date().toISOString(), source: 'synthetic' };
   return store;
+}
+
+export const dataInfo = () => (store ? { loaded_at: store.loaded_at, source: store.source } : null);
+
+// ---------- declared cash (the owner's cash book, kept outside the bank account) ----------
+const cashBooks = new Map();
+export function setCashEntries(businessId, entries) {
+  cashBooks.set(businessId, Array.isArray(entries) ? entries : []);
 }
 
 // The ONLY way tools reach data: by the business id of the authenticated session.
@@ -87,7 +95,7 @@ export function getAccount(businessId) {
   if (!store) loadData();
   const profile = store.businesses.find((b) => b.business_id === businessId);
   if (!profile) throw new ToolError('unknown_business', 'No account for this session.');
-  return { profile, txs: store.byBiz.get(businessId) };
+  return { profile, txs: store.byBiz.get(businessId), cash: cashBooks.get(businessId) || [] };
 }
 
 export const defaultAsOf = (acct) => addDays(acct.profile.data_end, 1);

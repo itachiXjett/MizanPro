@@ -63,6 +63,11 @@ const FORBIDDEN = [
   { re: /\b(send|give|share|envoyez|donnez|communiquez|3tini|3tih)\b[^.]{0,30}\b(otp|code|pin|mot de passe|password)\b/i, issue: 'asks for a secret code' },
   { re: /\bMA\d{26}\b|\b(?:\d[ -]?){16}\b/, issue: 'contains a full IBAN or card number' },
   { re: /<\s*script|javascript:/i, issue: 'contains executable markup' },
+  // careful insights: no shaming, no fear, no pressure to borrow
+  { re: /\b(faillite|bankrupt\w*|ruin(é|e|ed)?|irresponsabl\w*|irresponsible|gaspill\w*|wasting|wasted|stupid\w*|idiot|bêtise|honte|shame\w*|your fault|votre faute)\b/i, issue: 'blaming or scary wording' },
+  { re: /(فلس|إفلاس|حشومة|غلطتك)/, issue: 'blaming or scary wording' },
+  { re: /(take|prenez|prends|khod|khoud|خود)\b[^.\n]{0,30}(loan|crédit|credit|kridi|كريدي)[^.\n]{0,25}\b(now|maintenant|tout de suite|immédiatement|daba|دابا|urgent)/i, issue: 'pressure to borrow' },
+  { re: /\b(guaranteed|garanti|sans risque|risk-free|bla risk)\b/i, issue: 'promises without risk' },
 ];
 const ALLOWED_LINK = /^https:\/\/(pay\.sandbox\.test|wa\.me)\//;
 

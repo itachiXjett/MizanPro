@@ -9,11 +9,12 @@
   },
   "scripts": {
     "generate": "node data/generate.mjs",
-    "test": "node --test tools/test/tools.test.mjs agent/test/agent.test.mjs",
+    "test": "node --test tools/test/tools.test.mjs agent/test/agent.test.mjs cih/test/proxy.test.mjs",
     "demo:tools": "node tools/demo.mjs",
     "agent": "node agent/cli.mjs",
     "dev": "netlify dev",
-    "start": "node scripts/serve.mjs"
+    "start": "node scripts/serve.mjs",
+    "proxy": "node scripts/mock-proxy.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.12"
