@@ -1,0 +1,20 @@
+{
+  "name": "mizanpro",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "AI financial co-pilot for Moroccan microbusinesses (CIH Bank hackathon)",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "generate": "node data/generate.mjs",
+    "test": "node --test tools/test/tools.test.mjs agent/test/agent.test.mjs",
+    "demo:tools": "node tools/demo.mjs",
+    "agent": "node agent/cli.mjs",
+    "dev": "netlify dev"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  }
+}

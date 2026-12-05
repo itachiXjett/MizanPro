@@ -246,8 +246,11 @@ function fatimaDay(d, c) {
   if (dom(d) === 1) c.add({ channel: 'transfer_out', amount: -3500, counterparty: 'Propriétaire Local Batha', memo: 'LOYER ATELIER', category: 'rent', is_business: true });
   if (dom(d) === 5) {
     const ahead = fatimaSeason(new Date(d.getTime() + 20 * 86400000));
-    c.add({ channel: 'transfer_out', amount: -roundTo(rnd(7000, 10000) * ahead, 50), counterparty: 'Tissus Médina Fès', memo: 'ACHAT TISSUS', category: 'supplies', is_business: true });
+    c.lastFabric = roundTo(rnd(7000, 10000) * ahead, 50);
+    c.add({ channel: 'transfer_out', amount: -c.lastFabric, counterparty: 'Tissus Médina Fès', memo: 'ACHAT TISSUS', category: 'supplies', is_business: true });
   }
+  // Planted anomaly for the alerts demo: the November fabric order is paid twice.
+  if (iso(d) === '2026-11-06') c.add({ channel: 'transfer_out', amount: -c.lastFabric, counterparty: 'Tissus Médina Fès', memo: 'ACHAT TISSUS', category: 'supplies', is_business: true });
   if (dow(d) === 3) c.add({ channel: 'card', amount: -roundTo(rnd(200, 600), 5), counterparty: 'Mercerie Seffarine', memo: 'PAIEMENT CARTE fils boutons', category: 'supplies', is_business: true });
   if (dom(d) === 10) c.add({ channel: 'bill_payment', amount: -roundTo(rnd(380, 700), 1), counterparty: 'Régie Eau & Électricité Fès', memo: 'PRLV FACTURE ELEC', category: 'utilities', is_business: true });
   if (dom(d) === 12) c.add({ channel: 'bill_payment', amount: -1100, counterparty: 'CNSS', memo: 'COTISATIONS SOCIALES', category: 'taxes_social', is_business: true });

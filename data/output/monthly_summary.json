@@ -271,26 +271,25 @@
     },
     {
       "month": "2026-11",
-      "revenue": 24500,
-      "inflows": 24500,
-      "outflows": 27730.5,
-      "net": -3230.5,
-      "business_expenses": 19165.5,
-      "personal_spending": 7065,
+      "revenue": 24450,
+      "inflows": 24450,
+      "outflows": 31092.5,
+      "net": -6642.5,
+      "business_expenses": 26340.5,
+      "personal_spending": 3252,
       "expenses_by_category": {
         "rent": 3500,
         "cash_withdrawal": 1400,
         "telecom": 100,
-        "supplies": 8320,
-        "personal": 3065,
+        "supplies": 15495,
+        "personal": 3252,
         "utilities": 618,
         "taxes_social": 1100,
-        "savings": 4000,
         "salaries": 5600,
         "bank_fees": 27.5
       },
-      "end_balance": 13610.72,
-      "min_balance": 8556.22,
+      "end_balance": 10198.72,
+      "min_balance": 1356.22,
       "overdraft_days": 0,
       "transaction_count": 30
     }
@@ -298,14 +297,14 @@
   "biz_hanout": [
     {
       "month": "2025-12",
-      "revenue": 60900,
-      "inflows": 60900,
-      "outflows": 58966.5,
-      "net": 1933.5,
-      "business_expenses": 54566.5,
+      "revenue": 60330,
+      "inflows": 60330,
+      "outflows": 58536.5,
+      "net": 1793.5,
+      "business_expenses": 54136.5,
       "personal_spending": 1000,
       "expenses_by_category": {
-        "supplies": 50980,
+        "supplies": 50550,
         "rent": 2500,
         "telecom": 100,
         "cash_withdrawal": 3300,
@@ -313,21 +312,21 @@
         "personal": 1000,
         "bank_fees": 27.5
       },
-      "end_balance": 6933.5,
-      "min_balance": -1454,
-      "overdraft_days": 3,
-      "transaction_count": 62
+      "end_balance": 6793.5,
+      "min_balance": -1594,
+      "overdraft_days": 4,
+      "transaction_count": 63
     },
     {
       "month": "2026-01",
       "revenue": 62570,
       "inflows": 62570,
-      "outflows": 60781.27,
-      "net": 1788.73,
-      "business_expenses": 56381.27,
+      "outflows": 60781.42,
+      "net": 1788.58,
+      "business_expenses": 56381.42,
       "personal_spending": 1000,
       "expenses_by_category": {
-        "bank_fees": 28.27,
+        "bank_fees": 28.42,
         "supplies": 52320,
         "rent": 2500,
         "telecom": 100,
@@ -336,8 +335,8 @@
         "taxes_social": 600,
         "personal": 1000
       },
-      "end_balance": 8722.23,
-      "min_balance": -877.27,
+      "end_balance": 8582.08,
+      "min_balance": -1017.42,
       "overdraft_days": 1,
       "transaction_count": 75
     },
@@ -345,12 +344,12 @@
       "month": "2026-02",
       "revenue": 68255,
       "inflows": 68465,
-      "outflows": 65113.79,
-      "net": 3351.21,
-      "business_expenses": 60713.79,
+      "outflows": 65113.83,
+      "net": 3351.17,
+      "business_expenses": 60713.83,
       "personal_spending": 1000,
       "expenses_by_category": {
-        "bank_fees": 27.79,
+        "bank_fees": 27.83,
         "rent": 2500,
         "supplies": 56970,
         "telecom": 100,
@@ -358,8 +357,8 @@
         "utilities": 1216,
         "personal": 1000
       },
-      "end_balance": 12073.44,
-      "min_balance": 1521.94,
+      "end_balance": 11933.25,
+      "min_balance": 1381.75,
       "overdraft_days": 0,
       "transaction_count": 66
     },
@@ -380,8 +379,8 @@
         "personal": 1000,
         "bank_fees": 27.5
       },
-      "end_balance": 18524.94,
-      "min_balance": 3433.44,
+      "end_balance": 18384.75,
+      "min_balance": 3293.25,
       "overdraft_days": 0,
       "transaction_count": 73
     },
@@ -404,8 +403,8 @@
         "personal": 1000,
         "bank_fees": 27.5
       },
-      "end_balance": 7422.44,
-      "min_balance": 6374.94,
+      "end_balance": 7282.25,
+      "min_balance": 6234.75,
       "overdraft_days": 0,
       "transaction_count": 68
     },
@@ -427,8 +426,8 @@
         "personal": 1000,
         "bank_fees": 27.5
       },
-      "end_balance": 20832.94,
-      "min_balance": 6617.44,
+      "end_balance": 20692.75,
+      "min_balance": 6477.25,
       "overdraft_days": 0,
       "transaction_count": 71
     },
@@ -450,8 +449,8 @@
         "personal": 1000,
         "bank_fees": 27.5
       },
-      "end_balance": 17857.44,
-      "min_balance": 9024.94,
+      "end_balance": 17717.25,
+      "min_balance": 8884.75,
       "overdraft_days": 0,
       "transaction_count": 69
     },
@@ -474,8 +473,8 @@
         "personal": 1000,
         "bank_fees": 27.5
       },
-      "end_balance": 15302.94,
-      "min_balance": 5730.44,
+      "end_balance": 15162.75,
+      "min_balance": 5590.25,
       "overdraft_days": 0,
       "transaction_count": 65
     },
@@ -497,8 +496,8 @@
         "personal": 1000,
         "bank_fees": 27.5
       },
-      "end_balance": 12776.44,
-      "min_balance": 5847.94,
+      "end_balance": 12636.25,
+      "min_balance": 5707.75,
       "overdraft_days": 0,
       "transaction_count": 60
     },
@@ -520,8 +519,8 @@
         "personal": 1000,
         "bank_fees": 27.5
       },
-      "end_balance": 16627.94,
-      "min_balance": 9040.44,
+      "end_balance": 16487.75,
+      "min_balance": 8900.25,
       "overdraft_days": 0,
       "transaction_count": 69
     },
@@ -543,8 +542,8 @@
         "personal": 1000,
         "bank_fees": 27.5
       },
-      "end_balance": 20869.44,
-      "min_balance": 9327.94,
+      "end_balance": 20729.25,
+      "min_balance": 9187.75,
       "overdraft_days": 0,
       "transaction_count": 77
     },
@@ -566,8 +565,8 @@
         "personal": 1000,
         "bank_fees": 27.5
       },
-      "end_balance": 19751.94,
-      "min_balance": 12419.44,
+      "end_balance": 19611.75,
+      "min_balance": 12279.25,
       "overdraft_days": 0,
       "transaction_count": 77
     }

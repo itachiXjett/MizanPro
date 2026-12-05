@@ -370,26 +370,26 @@ biz_fatima-00368,biz_fatima,CIH-****-4821,2026-11-03,-100,debit,mobile_wallet,Op
 biz_fatima-00369,biz_fatima,CIH-****-4821,2026-11-04,-265,debit,card,Mercerie Seffarine,PAIEMENT CARTE fils boutons,supplies,true,15026.22
 biz_fatima-00370,biz_fatima,CIH-****-4821,2026-11-05,2300,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,17326.22
 biz_fatima-00371,biz_fatima,CIH-****-4821,2026-11-05,-7200,debit,transfer_out,Tissus Médina Fès,ACHAT TISSUS,supplies,true,10126.22
-biz_fatima-00372,biz_fatima,CIH-****-4821,2026-11-06,-1200,debit,transfer_out,École Al Wafae,FRAIS SCOLARITE,personal,false,8926.22
-biz_fatima-00373,biz_fatima,CIH-****-4821,2026-11-07,-370,debit,card,Supermarché Al Amal,PAIEMENT CARTE,personal,false,8556.22
-biz_fatima-00374,biz_fatima,CIH-****-4821,2026-11-09,2350,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,10906.22
-biz_fatima-00375,biz_fatima,CIH-****-4821,2026-11-10,-618,debit,bill_payment,Régie Eau & Électricité Fès,PRLV FACTURE ELEC,utilities,true,10288.22
-biz_fatima-00376,biz_fatima,CIH-****-4821,2026-11-11,-230,debit,card,Mercerie Seffarine,PAIEMENT CARTE fils boutons,supplies,true,10058.22
-biz_fatima-00377,biz_fatima,CIH-****-4821,2026-11-12,2350,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,12408.22
-biz_fatima-00378,biz_fatima,CIH-****-4821,2026-11-12,-1100,debit,bill_payment,CNSS,COTISATIONS SOCIALES,taxes_social,true,11308.22
-biz_fatima-00379,biz_fatima,CIH-****-4821,2026-11-14,-436,debit,card,Supermarché Al Amal,PAIEMENT CARTE,personal,false,10872.22
-biz_fatima-00380,biz_fatima,CIH-****-4821,2026-11-16,2950,credit,transfer_in,Cliente Zineb,VIR RECU solde commande,sales,true,13822.22
-biz_fatima-00381,biz_fatima,CIH-****-4821,2026-11-16,2450,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,16272.22
-biz_fatima-00382,biz_fatima,CIH-****-4821,2026-11-18,-250,debit,card,Mercerie Seffarine,PAIEMENT CARTE fils boutons,supplies,true,16022.22
-biz_fatima-00383,biz_fatima,CIH-****-4821,2026-11-18,-800,debit,atm_withdrawal,GAB CIH Fès,RETRAIT GAB,cash_withdrawal,,15222.22
-biz_fatima-00384,biz_fatima,CIH-****-4821,2026-11-19,2500,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,17722.22
-biz_fatima-00385,biz_fatima,CIH-****-4821,2026-11-20,-4000,debit,transfer_out,Compte Épargne CIH,VIREMENT EPARGNE,savings,false,13722.22
-biz_fatima-00386,biz_fatima,CIH-****-4821,2026-11-21,-470,debit,card,Supermarché Al Amal,PAIEMENT CARTE,personal,false,13252.22
-biz_fatima-00387,biz_fatima,CIH-****-4821,2026-11-23,2300,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,15552.22
-biz_fatima-00388,biz_fatima,CIH-****-4821,2026-11-25,-375,debit,card,Mercerie Seffarine,PAIEMENT CARTE fils boutons,supplies,true,15177.22
-biz_fatima-00389,biz_fatima,CIH-****-4821,2026-11-26,2450,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,17627.22
-biz_fatima-00390,biz_fatima,CIH-****-4821,2026-11-28,-2800,debit,transfer_out,Employée Hanane,SALAIRE,salaries,true,14827.22
-biz_fatima-00391,biz_fatima,CIH-****-4821,2026-11-28,-2800,debit,transfer_out,Employée Rajae,SALAIRE,salaries,true,12027.22
-biz_fatima-00392,biz_fatima,CIH-****-4821,2026-11-28,-589,debit,card,Hypermarché Atlas,PAIEMENT CARTE,personal,false,11438.22
-biz_fatima-00393,biz_fatima,CIH-****-4821,2026-11-30,-27.5,debit,fee,CIH Bank,FRAIS TENUE DE COMPTE TTC,bank_fees,true,11410.72
-biz_fatima-00394,biz_fatima,CIH-****-4821,2026-11-30,2200,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,13610.72
+biz_fatima-00372,biz_fatima,CIH-****-4821,2026-11-06,-7200,debit,transfer_out,Tissus Médina Fès,ACHAT TISSUS,supplies,true,2926.22
+biz_fatima-00373,biz_fatima,CIH-****-4821,2026-11-06,-1200,debit,transfer_out,École Al Wafae,FRAIS SCOLARITE,personal,false,1726.22
+biz_fatima-00374,biz_fatima,CIH-****-4821,2026-11-07,-370,debit,card,Supermarché Al Amal,PAIEMENT CARTE,personal,false,1356.22
+biz_fatima-00375,biz_fatima,CIH-****-4821,2026-11-09,2350,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,3706.22
+biz_fatima-00376,biz_fatima,CIH-****-4821,2026-11-10,-618,debit,bill_payment,Régie Eau & Électricité Fès,PRLV FACTURE ELEC,utilities,true,3088.22
+biz_fatima-00377,biz_fatima,CIH-****-4821,2026-11-11,-230,debit,card,Mercerie Seffarine,PAIEMENT CARTE fils boutons,supplies,true,2858.22
+biz_fatima-00378,biz_fatima,CIH-****-4821,2026-11-12,2350,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,5208.22
+biz_fatima-00379,biz_fatima,CIH-****-4821,2026-11-12,-1100,debit,bill_payment,CNSS,COTISATIONS SOCIALES,taxes_social,true,4108.22
+biz_fatima-00380,biz_fatima,CIH-****-4821,2026-11-14,-436,debit,card,Supermarché Al Amal,PAIEMENT CARTE,personal,false,3672.22
+biz_fatima-00381,biz_fatima,CIH-****-4821,2026-11-16,2950,credit,transfer_in,Cliente Zineb,VIR RECU solde commande,sales,true,6622.22
+biz_fatima-00382,biz_fatima,CIH-****-4821,2026-11-16,2450,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,9072.22
+biz_fatima-00383,biz_fatima,CIH-****-4821,2026-11-18,-250,debit,card,Mercerie Seffarine,PAIEMENT CARTE fils boutons,supplies,true,8822.22
+biz_fatima-00384,biz_fatima,CIH-****-4821,2026-11-18,-800,debit,atm_withdrawal,GAB CIH Fès,RETRAIT GAB,cash_withdrawal,,8022.22
+biz_fatima-00385,biz_fatima,CIH-****-4821,2026-11-19,2500,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,10522.22
+biz_fatima-00386,biz_fatima,CIH-****-4821,2026-11-21,-496,debit,card,Supermarché Al Amal,PAIEMENT CARTE,personal,false,10026.22
+biz_fatima-00387,biz_fatima,CIH-****-4821,2026-11-23,2250,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,12276.22
+biz_fatima-00388,biz_fatima,CIH-****-4821,2026-11-25,-350,debit,card,Mercerie Seffarine,PAIEMENT CARTE fils boutons,supplies,true,11926.22
+biz_fatima-00389,biz_fatima,CIH-****-4821,2026-11-26,2300,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,14226.22
+biz_fatima-00390,biz_fatima,CIH-****-4821,2026-11-28,-2800,debit,transfer_out,Employée Hanane,SALAIRE,salaries,true,11426.22
+biz_fatima-00391,biz_fatima,CIH-****-4821,2026-11-28,-2800,debit,transfer_out,Employée Rajae,SALAIRE,salaries,true,8626.22
+biz_fatima-00392,biz_fatima,CIH-****-4821,2026-11-28,-750,debit,card,Supermarché Al Amal,PAIEMENT CARTE,personal,false,7876.22
+biz_fatima-00393,biz_fatima,CIH-****-4821,2026-11-30,-27.5,debit,fee,CIH Bank,FRAIS TENUE DE COMPTE TTC,bank_fees,true,7848.72
+biz_fatima-00394,biz_fatima,CIH-****-4821,2026-11-30,2350,credit,cash_deposit,Agence CIH Fès Batha,VERSEMENT ESPECES,sales,true,10198.72

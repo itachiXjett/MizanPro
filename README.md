@@ -6,15 +6,23 @@ AI financial co-pilot for Moroccan microbusinesses, designed as a plugin for CIH
 
 ```
 mizanpro/
-├── data/
-│   ├── generate.mjs          # synthetic data generator (step 1) ✅
-│   ├── SCHEMA.md             # data contract shared by tools, agent and UI
-│   ├── output/               # generated data (businesses, transactions, monthly summaries)
-│   └── tests/                # injection labels + evaluation questions
-├── tools/                    # step 2: deterministic KPI engine and agent tools (next)
-├── agent/                    # step 3: LLM orchestration + guardrails
-├── netlify/functions/        # step 3: serverless endpoint that runs the agent (API key stays server-side)
-└── web/                      # step 4: dashboard UI
+├── data/                     # step 1: synthetic data generator, data, eval set ✅
+├── tools/                    # step 2: deterministic KPI tools, Mizan Score, alerts ✅ (tools/TOOLS.md)
+├── cih/                      # step 3: CIH BaaS Pro connector (contract v1.0), sandbox mock, ledger loader ✅
+├── agent/                    # step 3: the agent — loop, brain (Gemini/Groq/mock), actions, guardrails, memory, webhooks ✅ (agent/AGENT.md)
+├── netlify/functions/        # step 3: /api/agent, /api/approve, /api/state, /api/webhook, /api/simulate-event, daily check ✅
+└── web/                      # step 4: dashboard UI (next)
+```
+
+## Quick start
+
+Requires Node.js 20+.
+
+```bash
+npm install
+npm test                                  # 31 tests: tools, agent, CIH connector, webhooks, security
+node agent/cli.mjs biz_fatima --daily     # watch the agent work
+netlify dev                               # run the real Netlify runtime locally (npm i -g netlify-cli)
 ```
 
 ## Generate the data
