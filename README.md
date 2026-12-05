@@ -11,7 +11,7 @@ mizanpro/
 ├── cih/                      # step 3: CIH BaaS Pro connector (contract v1.0), sandbox mock, ledger loader ✅
 ├── agent/                    # step 3: the agent — loop, brain (Gemini/Groq/mock), actions, guardrails, memory, webhooks ✅ (agent/AGENT.md)
 ├── netlify/functions/        # step 3: /api/agent, /api/approve, /api/state, /api/webhook, /api/simulate-event, daily check ✅
-└── web/                      # step 4: dashboard UI (next)
+└── web/                      # step 4: the app + “behind the scenes” console ✅ (no build step, no CDN)
 ```
 
 ## Quick start
@@ -22,7 +22,8 @@ Requires Node.js 20+.
 npm install
 npm test                                  # 31 tests: tools, agent, CIH connector, webhooks, security
 node agent/cli.mjs biz_fatima --daily     # watch the agent work
-netlify dev                               # run the real Netlify runtime locally (npm i -g netlify-cli)
+npm start                                 # app + API on http://localhost:8888 (no Netlify CLI needed)
+netlify dev                               # same, with the real Netlify runtime (npm i -g netlify-cli)
 ```
 
 ## Generate the data
