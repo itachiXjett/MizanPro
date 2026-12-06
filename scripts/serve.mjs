@@ -15,6 +15,7 @@ const ROUTES = {
   '/api/approve': '../netlify/functions/approve.mjs',
   '/api/state': '../netlify/functions/state.mjs',
   '/api/cash': '../netlify/functions/cash.mjs',
+  '/api/carnet': '../netlify/functions/carnet.mjs',
   '/api/webhook': '../netlify/functions/webhook.mjs',
   '/api/simulate-event': '../netlify/functions/simulate-event.mjs',
 };

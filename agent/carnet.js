@@ -56,11 +56,24 @@ export function linkDebt(mem, businessId, id, paymentLinkId) {
   return d;
 }
 
-/** CIH says a payment link was paid: mark the matching debt paid. Returns the debt or null. */
-export function markPaidByLink(mem, businessId, paymentLinkId) {
+/**
+ * CIH says a payment link was paid: mark the matching debt paid. If CIH reports less than the debt,
+ * only that part is taken off and the debt stays open. Returns the debt or null.
+ */
+export function markPaidByLink(mem, businessId, paymentLinkId, paidAmount) {
   if (typeof paymentLinkId !== 'string' || !paymentLinkId) return null;
   const d = (mem.carnet || []).find((x) => x.payment_link_id === paymentLinkId && x.status !== 'paid');
   if (!d) return null;
+  const paid = Number(paidAmount);
+  if (Number.isFinite(paid) && paid > 0 && paid < d.amount - 0.005) {
+    d.amount = Math.round((d.amount - paid) * 100) / 100;
+    d.status = 'open';
+    d.payment_link_id = null;
+    d.updated_at = new Date().toISOString();
+    sync(mem, businessId);
+    audit(mem, 'cih', 'DEBT_PART_PAID', { id: d.id, payment_link_id: paymentLinkId, paid, left: d.amount });
+    return d;
+  }
   d.status = 'paid';
   d.paid_at = new Date().toISOString();
   sync(mem, businessId);
