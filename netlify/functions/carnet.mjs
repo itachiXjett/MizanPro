@@ -3,9 +3,11 @@
 // POST /api/carnet { business_id, add: {…} | [{…}, …] }           -> add one debt, or confirm scanned rows (max 30)
 // POST /api/carnet { business_id, update: { id, …changes } }      -> edit an open debt
 // POST /api/carnet { business_id, delete_id }                     -> remove a debt
+// POST /api/carnet { business_id, remind_id }                     -> Mizan prepares a payment-link reminder; it waits in the approval queue
 // POST /api/carnet { business_id, scan: { image_base64, mime } }  -> read a notebook photo; returns rows, saves NOTHING
 import { loadMemory, saveMemory } from '../../agent/memory.js';
 import { addDebt, updateDebt, removeDebt } from '../../agent/carnet.js';
+import { executeAgentTool } from '../../agent/actions.js';
 import { scanCarnet, ScanError } from '../../agent/scan.js';
 import { ensureData } from '../../agent/data.js';
 import { getAccount, setCarnet, defaultAsOf } from '../../tools/lib.js';
@@ -58,8 +60,17 @@ export default async (req) => {
   const mem = await loadMemory(businessId);
   setCarnet(businessId, mem.carnet);
   const errors = [];
+  let proposal;
   try {
-    if (typeof body.delete_id === 'string') {
+    if (typeof body.remind_id === 'string') {
+      const d = (mem.carnet || []).find((x) => x.id === body.remind_id);
+      if (!d) return fail(404, 'NOT_FOUND', 'Unknown debt.');
+      // Same tool the agent uses: same checks, and the owner still approves in the queue.
+      const run = { trigger: { type: 'owner_request' }, proposals: [] };
+      const r = await executeAgentTool('propose_action', { type: 'SEND_PAYMENT_LINK', params: { amount: Math.max(10, d.amount), description: 'Kridi', debt_id: d.id }, reason: 'The owner asked Mizan to remind this customer.' }, { businessId, mem, run });
+      if (!r.ok) return fail(422, 'INVALID_ENTRY', r.error.message);
+      proposal = r.data;
+    } else if (typeof body.delete_id === 'string') {
       if (!removeDebt(mem, businessId, body.delete_id)) return fail(404, 'NOT_FOUND', 'Unknown debt.');
     } else if (body.update && typeof body.update === 'object') {
       const { id, ...changes } = body.update;
@@ -80,7 +91,7 @@ export default async (req) => {
     return fail(422, 'INVALID_ENTRY', String(e.message).slice(0, 120));
   }
   await saveMemory(businessId, mem);
-  return json({ ...view(businessId, mem), ...(errors.length ? { errors } : {}) });
+  return json({ ...view(businessId, mem), ...(errors.length ? { errors } : {}), ...(proposal ? { proposal } : {}) });
 };
 
 export const config = { path: '/api/carnet' };

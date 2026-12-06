@@ -309,7 +309,72 @@ function answerOverview(sum, alerts, lang) {
   return pick(t, lang) + pick(alertLine, lang);
 }
 
-function notificationText(lang, { shortfall, duplicate, consentAsked, overdraftProposed }) {
+// ---------- the carnet: "who owes me money?" ----------
+// Questions about money customers owe the shop. Excludes asking for a loan ("bghit nakhod kridi").
+const CARNET_Q = /carnet|كارني|l-?kridi|الكريدي|qui me doi|me doivent|owes? me|owe me|khass(o|ou|hom)\s*y(r|e)dd|y(r|e)dd(o|ou)?\s*li\b|يردو? ليا|خاص\S*\s*يرد|chkoun.{0,25}flous|شكون.{0,25}(فلوس|يرد)|receivable/i;
+const LOAN_Q = /nakhod|takhod|naakhod|ناخد|ناخذ|emprunt|prêt\b|\bloan\b|financement/i;
+
+function answerReceivables(r, lang, proposed) {
+  const d = r.data;
+  if (!d.count_open) {
+    return pick({
+      fr: '📒 Votre carnet est vide.\n👉 Touchez « Scanner le carnet » pour ajouter ce que vos clients vous doivent.',
+      en: '📒 Your carnet is empty.\n👉 Tap "Scan carnet" to add what customers owe you.',
+      darija_ar: '📒 الكارني ديالك خاوي.\n👉 ورك على "سكاني الكارني" باش تزيد شكون خاصو يرد ليك الفلوس.',
+      darija_latin: '📒 L-carnet dyalk khawi.\n👉 Wrek 3la "Scanner carnet" bach tzid chkoun khasso yrdd lik lflous.',
+    }, lang);
+  }
+  const n = d.customers_open;
+  const tot = fmt(d.total_open, lang);
+  const old = d.oldest[0];
+  const cs = d.covers_shortfall;
+  const lines = { fr: [], en: [], darija_ar: [], darija_latin: [] };
+  const add = (o) => Object.keys(lines).forEach((k) => lines[k].push(o[k]));
+  add({
+    fr: `⚠️ ${n} client(s) vous doivent ${tot} DH.`, en: `⚠️ ${n} customer(s) owe you ${tot} DH.`,
+    darija_ar: `⚠️ ${n} كليان خاصهم يردو ليك ${tot} درهم.`, darija_latin: `⚠️ ${n} clients khasshom yrddo lik ${tot} DH.`,
+  });
+  if (cs && cs.covers) {
+    add({
+      fr: `✅ S’ils paient, ça couvre le manque de ${fmt(cs.money_missing, lang)} DH du ${day(cs.shortfall_date, lang)}.`,
+      en: `✅ If they pay, it covers the ${fmt(cs.money_missing, lang)} DH gap on ${day(cs.shortfall_date, lang)}.`,
+      darija_ar: `✅ إلا خلصو، غادي يغطيو الخصاص ديال ${fmt(cs.money_missing, lang)} درهم نهار ${day(cs.shortfall_date, lang)}.`,
+      darija_latin: `✅ Ila khelso, ghadi ygh9iw lkhssas dyal ${fmt(cs.money_missing, lang)} DH nhar ${day(cs.shortfall_date, lang)}.`,
+    });
+  } else if (cs) {
+    add({
+      fr: `💡 Ça réduit le manque de ${fmt(cs.money_missing, lang)} DH du ${day(cs.shortfall_date, lang)}.`,
+      en: `💡 It reduces the ${fmt(cs.money_missing, lang)} DH gap on ${day(cs.shortfall_date, lang)}.`,
+      darija_ar: `💡 غادي ينقص من الخصاص ديال ${fmt(cs.money_missing, lang)} درهم نهار ${day(cs.shortfall_date, lang)}.`,
+      darija_latin: `💡 Ghadi yn9ess mn lkhssas dyal ${fmt(cs.money_missing, lang)} DH nhar ${day(cs.shortfall_date, lang)}.`,
+    });
+  } else {
+    add({
+      fr: `📅 Le plus ancien : ${old.customer_name}, ${fmt(old.amount, lang)} DH, depuis ${old.age_days} jours.`,
+      en: `📅 Oldest: ${old.customer_name}, ${fmt(old.amount, lang)} DH, ${old.age_days} days ago.`,
+      darija_ar: `📅 الأقدم: ${old.customer_name}، ${fmt(old.amount, lang)} درهم، هادي ${old.age_days} يوم.`,
+      darija_latin: `📅 L-9dim: ${old.customer_name}, ${fmt(old.amount, lang)} DH, hadi ${old.age_days} youm.`,
+    });
+  }
+  if (proposed) {
+    add({
+      fr: `👉 J’ai préparé un lien de paiement pour ${old.customer_name} (${fmt(old.amount, lang)} DH). Confirmez dans « Actions ».`,
+      en: `👉 I prepared a payment link for ${old.customer_name} (${fmt(old.amount, lang)} DH). Confirm it in "Actions".`,
+      darija_ar: `👉 وجدت ليك ليان ديال الخلاص لـ ${old.customer_name} (${fmt(old.amount, lang)} درهم). أكد ف "الإجراءات".`,
+      darija_latin: `👉 Wjjedt lik lien dyal lkhlas l ${old.customer_name} (${fmt(old.amount, lang)} DH). Akked f "Actions".`,
+    });
+  } else if (old.status === 'reminded') {
+    add({
+      fr: `👉 ${old.customer_name} a déjà reçu un rappel.`, en: `👉 ${old.customer_name} already got a reminder.`,
+      darija_ar: `👉 ${old.customer_name} وصلو التذكير من قبل.`, darija_latin: `👉 ${old.customer_name} wslo tadkir mn 9bel.`,
+    });
+  }
+  return pick(lines, lang).join('\n');
+}
+
+const reminderCall = (old) => call('propose_action', { type: 'SEND_PAYMENT_LINK', params: { amount: old.amount, description: 'Kridi', debt_id: old.debt_id }, reason: 'Oldest open debt in the owner’s carnet.' });
+
+function notificationText(lang, { shortfall, duplicate, consentAsked, overdraftProposed, owed, reminderProposed }) {
   const lines = { fr: [], en: [], darija_ar: [], darija_latin: [] };
   if (shortfall) {
     lines.fr.push(`Votre solde risque de passer sous zéro le ${dm(shortfall.date)} (environ -${fmt(shortfall.projected_balance, 'fr')} MAD)${shortfall.likely_trigger ? `, avec le paiement à ${shortfall.likely_trigger.counterparty}` : ''}.`);
@@ -335,8 +400,16 @@ function notificationText(lang, { shortfall, duplicate, consentAsked, overdraftP
     lines.darija_ar.push(`CIH قالت بلي تقدر تاخد ديكوفير حتى لـ ${fmt(overdraftProposed.max, 'en')} درهم. وجدتو ليك، والقرار ديالك.`);
     lines.darija_latin.push(`CIH 9alet blli t9der takhod découvert 7tta l ${fmt(overdraftProposed.max, 'en')} DH. Wjjedto lik, o l9arar dyalk.`);
   }
+  if (owed) {
+    const o = owed.oldest;
+    const cover = owed.covers_shortfall;
+    lines.fr.push(`Vos clients vous doivent ${fmt(owed.total_open, 'fr')} MAD (carnet)${cover ? ' : assez pour couvrir ce manque' : ''}.${reminderProposed ? ` J’ai préparé un rappel pour ${o.customer_name} (${fmt(o.amount, 'fr')} MAD).` : ''}`);
+    lines.en.push(`Customers owe you ${fmt(owed.total_open, 'en')} MAD (carnet)${cover ? ': enough to cover this gap' : ''}.${reminderProposed ? ` I prepared a reminder for ${o.customer_name} (${fmt(o.amount, 'en')} MAD).` : ''}`);
+    lines.darija_ar.push(`الكليان خاصهم يردو ليك ${fmt(owed.total_open, 'en')} درهم (الكارني)${cover ? '، كافية باش تغطي هاد الخصاص' : ''}.${reminderProposed ? ` وجدت ليك تذكير لـ ${o.customer_name} (${fmt(o.amount, 'en')} درهم).` : ''}`);
+    lines.darija_latin.push(`L-clients khasshom yrddo lik ${fmt(owed.total_open, 'en')} DH (carnet)${cover ? ', kafya bach tghetti had lkhssas' : ''}.${reminderProposed ? ` Wjjedt lik tadkir l ${o.customer_name} (${fmt(o.amount, 'en')} DH).` : ''}`);
+  }
   const l = lines[lang] || lines.fr;
-  const title = { fr: 'MizanPro : action recommandée', en: 'MizanPro: action needed', darija_ar: 'ميزان: خاصك تشوف هادي', darija_latin: 'Mizan: khassek tchouf hadi' };
+  const title ={ fr: 'MizanPro : action recommandée', en: 'MizanPro: action needed', darija_ar: 'ميزان: خاصك تشوف هادي', darija_latin: 'Mizan: khassek tchouf hadi' };
   return { title: title[lang] || title.fr, message: l.join('\n') };
 }
 
@@ -353,6 +426,15 @@ export async function mockBrain({ messages }) {
     const t = c.text;
     if (/\[Security note/.test(t)) return say(pick(T.decline, L));
     if (/\botp\b|code de (vérification|confirmation)|mot de passe|password|كود|الكود/i.test(t)) return say(pick(T.otp, L));
+    // the carnet: who owes the shop money -> totals, then a reminder for the oldest debt (owner approves)
+    if (CARNET_Q.test(t) && !LOAN_Q.test(t)) {
+      if (!done('get_receivables')) return tools(call('get_receivables', {}));
+      const r = c.resultOf('get_receivables');
+      if (!r?.ok) return say(pick(T.decline, L));
+      const old = r.data.oldest[0];
+      if (old && old.status === 'open' && old.amount >= 10 && !done('propose_action')) return tools(reminderCall(old));
+      return say(answerReceivables(r, L, done('propose_action') && c.resultOf('propose_action')?.ok));
+    }
     // cash the owner reports -> propose to record it in the cash book (owner confirms)
     const amount = parseAmount(t);
     if (amount && CASH_WORD.test(t) && (CASH_IN.test(t) || CASH_OUT.test(t)) && !CAN.test(t)) {
@@ -435,15 +517,21 @@ export async function mockBrain({ messages }) {
     }
     if (!done('track_task')) next.push(call('track_task', { title: `Avoid overdraft ${shortfall.data.date}`, status: 'waiting_owner', note: 'Shortfall projected; actions proposed to owner.' }));
   }
+  // money customers owe (carnet): propose a reminder for the oldest open debt
+  const owed = continuing ? null : alerts.find((a) => a.type === 'money_owed');
+  const oldest = owed?.data?.oldest;
+  const reminderTried = c.calls.some((x) => x.name === 'propose_action' && x.args.type === 'SEND_PAYMENT_LINK');
+  if (oldest && oldest.status === 'open' && oldest.amount >= 10 && !reminderTried) next.push(reminderCall(oldest));
   if (next.length) return tools(...next);
+  const reminderProposed = reminderTried && c.calls.some((x) => x.name === 'propose_action' && x.args.type === 'SEND_PAYMENT_LINK' && c.resultOf('propose_action', (y) => y.id === x.id)?.ok);
 
-  if ((shortfall || dup) && !done('notify_owner')) {
+  if ((shortfall || dup || owed) && !done('notify_owner')) {
     const ids = c.calls.filter((x) => x.name === 'propose_action').map((x) => {
       const r = c.resultOf('propose_action', (y) => y.id === x.id);
       return r?.data?.action_id;
     }).filter(Boolean);
-    const { title, message } = notificationText(L, { shortfall: shortfall?.data, duplicate: dup?.data, consentAsked, overdraftProposed });
-    return tools(call('notify_owner', { title, message, priority: 'high', action_ids: ids, alert_keys: [shortfall?.key, dup?.key].filter(Boolean) }));
+    const { title, message } = notificationText(L, { shortfall: shortfall?.data, duplicate: dup?.data, consentAsked, overdraftProposed, owed: owed?.data, reminderProposed });
+    return tools(call('notify_owner', { title, message, priority: shortfall || dup ? 'high' : owed.severity, action_ids: ids, alert_keys: [shortfall?.key, dup?.key, owed?.key].filter(Boolean) }));
   }
   const n = c.calls.filter((x) => x.name === 'propose_action').length;
   return say({ fr: `Vérification terminée : ${alerts.length} nouvelle(s) alerte(s), ${n} action(s) proposée(s).`, en: `Check done: ${alerts.length} new alert(s), ${n} action(s) proposed.`, darija_ar: `سالينا: ${alerts.length} تنبيه جديد، ${n} اقتراح.`, darija_latin: `Salina: ${alerts.length} tanbih jdid, ${n} i9tira7.` }[L]);

@@ -36,6 +36,7 @@ export function alertKey(a, asOf) {
     case 'overdraft_now': return `overdraft:${asOf}`;
     case 'mixed_spending': return `mixed:${ym(asOf)}`;
     case 'upcoming_payment': return `upcoming:${d.counterparty}:${d.date}`;
+    case 'money_owed': return `owed:${d.oldest?.debt_id}:${d.covers_shortfall ? 'covers' : 'open'}`;
     default: return `${a.type}:${ym(asOf)}`; // other suggestions: at most once a month
   }
 }

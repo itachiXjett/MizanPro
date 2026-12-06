@@ -350,3 +350,60 @@ test('carnet: a partial payment only reduces the debt; a paid debt cannot get a 
   const { setCarnet } = await import('../../tools/lib.js');
   setCarnet('biz_hanout', []);
 });
+
+test('agent knows the carnet: "chkoun khasso yrdd li flous?" → totals in Darija + reminder proposal for the oldest debt', async () => {
+  const empty = await runAgent({ businessId: 'biz_hanout', trigger: { type: 'user_message', text: 'chkoun khasso yrdd li flous?' } });
+  assert.match(empty.reply, /khawi/);
+  assert.equal(empty.proposals.length, 0);
+
+  const scan = await call(CARNET, { business_id: 'biz_hanout', scan: { image_base64: JPEG, mime: 'image/jpeg' } });
+  await call(CARNET, { business_id: 'biz_hanout', add: scan.body.extracted });
+  const r = await runAgent({ businessId: 'biz_hanout', trigger: { type: 'user_message', text: 'chhal 3ndi f l-kridi?' } });
+  assert.ok(r.trace.some((t) => t.tool === 'get_receivables'));
+  assert.equal(r.proposals.length, 1);
+  assert.equal(r.proposals[0].type, 'SEND_PAYMENT_LINK');
+  assert.equal(r.proposals[0].params.amount, 540);
+  assert.equal(r.proposals[0].params.customer_name, 'Lahcen');
+  assert.equal(r.proposals[0].status, 'pending', 'the owner approves every reminder');
+  assert.match(r.reply, /^⚠️/);
+  assert.match(r.reply, /1,810 DH/, 'grounded total passes the output validator');
+  assert.match(r.reply, /Lahcen/);
+  assert.ok(r.reply.split('\n').length <= 3);
+
+  const fr = await runAgent({ businessId: 'biz_hanout', trigger: { type: 'user_message', text: 'Qui me doit de l’argent ?' } });
+  assert.match(fr.reply, /vous doivent/);
+  const loan = await runAgent({ businessId: 'biz_hanout', trigger: { type: 'user_message', text: 'bghit nakhod kridi dyal 5000' } });
+  assert.ok(!loan.trace.some((t) => t.tool === 'get_receivables'), 'asking for a loan is not a carnet question');
+});
+
+test('daily check: a money_owed alert; for Fatima, collecting the carnet is flagged as covering the shortfall', async () => {
+  const { executeTool } = await import('../../tools/registry.js');
+  const { setCarnet } = await import('../../tools/lib.js');
+  setCarnet('biz_fatima', (await loadMemory('biz_fatima')).carnet);
+  const fat = executeTool('detect_alerts', {}, { business_id: 'biz_fatima' }).data.alerts.find((a) => a.type === 'money_owed');
+  assert.equal(fat.severity, 'high');
+  assert.equal(fat.data.total_open, 2450);
+  assert.equal(fat.data.oldest.customer_name, 'Salma Alaoui');
+  assert.equal(fat.may_notify, true);
+  assert.equal(fat.suggestion.action, 'SEND_PAYMENT_LINK');
+
+  const r = await runAgent({ businessId: 'biz_hanout', trigger: { type: 'daily_check' } });
+  const n = r.notifications.find((x) => /carnet/.test(x.message));
+  assert.ok(n, 'the morning notification mentions the carnet');
+  assert.match(n.message, /1.810/);
+  const again = await runAgent({ businessId: 'biz_hanout', trigger: { type: 'daily_check' } });
+  assert.ok(!again.notifications.some((x) => /carnet/.test(x.message)), 'not repeated the next time');
+});
+
+test('carnet "Remind" button: Mizan prepares the link through the same agent tool; it waits for the owner', async () => {
+  const c = await call(CARNET, {}, 'GET', '?business_id=biz_hanout');
+  const d = c.body.carnet.find((x) => x.customer_name === 'Khadija');
+  const r = await call(CARNET, { business_id: 'biz_hanout', remind_id: d.id });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.proposal.status, 'pending_owner_approval');
+  const pending = (await loadMemory('biz_hanout')).actions.filter((a) => a.status === 'pending' && a.params.debt_id === d.id);
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].params.amount, 410);
+  assert.equal((await call(CARNET, { business_id: 'biz_hanout', remind_id: 'dbt_nope' })).status, 404);
+  assert.equal((await call(CARNET, { business_id: 'biz_fatima', remind_id: d.id })).status, 404, 'another business’s debt is unknown here');
+});

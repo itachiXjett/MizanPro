@@ -26,6 +26,7 @@ const SUGGEST = {
   no_recent_deposit: { advice: 'deposit_cash_sales' },
   declare_cash_reminder: { advice: 'declare_cash_in_app', action: 'DECLARE_CASH_ENTRY' },
   best_month: { advice: 'celebrate_keep_going' },
+  money_owed: { advice: 'remind_customers_with_payment_link', action: 'SEND_PAYMENT_LINK' },
 };
 
 export function detectAlerts(acct, { as_of }) {
@@ -162,6 +163,30 @@ export function detectAlerts(acct, { as_of }) {
   if (cash.length) {
     const lastCash = cash.reduce((m, e) => (e.date > m ? e.date : m), '0000');
     if (daysBetween(lastCash, as_of) >= 7) alerts.push({ type: 'declare_cash_reminder', severity: 'info', data: { last_entry: lastCash, days_since: daysBetween(lastCash, as_of) } });
+  }
+
+  // 15b. Money owed to the shop (the carnet): worth collecting, especially before a shortfall
+  const open = (acct.carnet || []).filter((d) => d.status !== 'paid');
+  if (open.length) {
+    const total = r2(open.reduce((a, d) => a + d.amount, 0));
+    const oldest = [...open].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : b.amount - a.amount))[0];
+    const oldestAge = daysBetween(oldest.date, as_of);
+    if (total >= 500 || oldestAge > 60) {
+      const missing = fc.shortfall ? r2(Math.max(0, -fc.projected_min.balance)) : 0;
+      const covers = Boolean(fc.shortfall) && total >= missing;
+      alerts.push({
+        type: 'money_owed',
+        severity: fc.shortfall ? 'high' : 'medium',
+        data: {
+          total_open: total,
+          customers: new Set(open.map((d) => d.customer_name.toLowerCase())).size,
+          oldest: { debt_id: oldest.id, customer_name: oldest.customer_name, amount: oldest.amount, age_days: oldestAge, status: oldest.status },
+          shortfall_date: fc.shortfall ? fc.shortfall.first_date : null,
+          money_missing: fc.shortfall ? missing : null,
+          covers_shortfall: covers,
+        },
+      });
+    }
   }
 
   // 16. Best month (positive)

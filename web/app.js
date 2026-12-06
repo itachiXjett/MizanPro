@@ -10,6 +10,9 @@ const S = {
   chats: {}, // biz -> [{role, content, charts, proposals}]
   lastRun: null,
   pendingDecision: null,
+  carnet: null, // { carnet: [...debts], receivables }
+  scan: null, // { rows, source, dropped, photo } while the owner checks a scanned page
+  toast: null,
   autoRead: localStorage.getItem('mz_autoread') !== '0', // on by default: owners may not read well
 };
 const $ = (id) => document.getElementById(id);
@@ -43,7 +46,9 @@ async function api(path, body) {
   return j;
 }
 const loadState = async () => {
-  S.data = await api(`/api/state?business_id=${encodeURIComponent(S.biz)}`);
+  const [data, carnet] = await Promise.all([api(`/api/state?business_id=${encodeURIComponent(S.biz)}`), api(`/api/carnet?business_id=${encodeURIComponent(S.biz)}`).catch(() => null)]);
+  S.data = data;
+  S.carnet = carnet && !carnet.error ? carnet : null;
   return S.data;
 };
 
@@ -74,7 +79,7 @@ function setTab(tab) {
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   }
-  for (const v of ['home', 'agent', 'actions', 'insights']) $(`view-${v}`).hidden = v !== tab;
+  for (const v of ['home', 'agent', 'actions', 'insights', 'carnet']) $(`view-${v}`).hidden = v !== tab;
   if (tab === 'agent') setTimeout(() => $('ask').focus(), 50);
 }
 
@@ -100,6 +105,7 @@ function alertSentence(a) {
     case 'no_recent_deposit': return tr('alerts.no_recent_deposit', { days: d.days_since });
     case 'declare_cash_reminder': return tr('alerts.declare_cash_reminder', { days: d.days_since });
     case 'best_month': return tr('alerts.best_month', { month: monthShort(d.month) });
+    case 'money_owed': return tr('alerts.money_owed', { amount: money(d.total_open), name: d.oldest.customer_name, days: d.oldest.age_days, cover: d.covers_shortfall ? tr('alerts.money_owed_cover') : '' });
     default: return a.type;
   }
 }
@@ -168,6 +174,9 @@ function renderHome() {
     voice,
     h('div', { class: 'balance' }, h('p', { class: 'balance-label' }, tr('balance_today')), h('p', { class: `balance-value ${bal < 0 ? 'neg' : ''}` }, money(bal), h('small', {}, 'MAD')), updatedLine(d.kpis.balance?.updated_at, d.freshness?.bank_data_until), speakBtn(`${tr('balance_today')} : ${money(bal)} DH`)),
     h('button', { type: 'button', class: 'btn btn-cash', on: { click: () => openCash() } }, tr('cash.open')),
+    S.carnet?.receivables?.total_open
+      ? h('button', { type: 'button', class: 'home-carnet', on: { click: () => setTab('carnet') } }, h('strong', {}, tr('carnet.home_line', { amount: money(S.carnet.receivables.total_open) })), h('span', {}, `${tr('carnet.customers', { n: S.carnet.receivables.customers_open })} · ${tr('carnet.open_carnet')} →`))
+      : null,
     h('section', { class: 'month' },
       h('h3', {}, `${tr('last_month')} · ${monthShort(lm.month)}`),
       h('div', { class: 'month-grid' },
@@ -406,7 +415,8 @@ function resultBlock(a) {
   if (!r) return a.error ? h('p', { class: 'result' }, a.error.message) : null;
   switch (a.type) {
     case 'SEND_PAYMENT_LINK':
-      return h('div', { class: 'result' }, `${tr('result_link')} : `, h('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.url), ' ', h('a', { href: r.share_url, target: '_blank', rel: 'noopener' }, tr('share_whatsapp')));
+      return h('div', { class: 'result' }, `${tr('result_link')} : `, h('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.url), ' ', h('a', { href: r.share_url, target: '_blank', rel: 'noopener' }, tr('share_whatsapp')),
+        r.debt_id && r.message ? h('div', {}, h('p', { class: 'hint' }, `${tr('result_reminder')} :`), h('p', { class: 'draft', dir: 'auto' }, r.message), speakBtn(r.message)) : null);
     case 'CONTACT_SUPPLIER_ABOUT_DUPLICATE': {
       const btn = h('button', { type: 'button', class: 'link-btn' }, tr('copy'));
       btn.addEventListener('click', async () => {
@@ -516,6 +526,181 @@ function renderInsights() {
   );
 }
 
+// ---------- CARNET (money customers owe the shop: the paper "kridi" notebook) ----------
+function toast(text) {
+  S.toast = text;
+  renderCarnet();
+  if (S.autoRead) speak(text);
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { S.toast = null; renderCarnet(); }, 6000);
+}
+const ageDays = (iso) => {
+  const today = S.carnet?.receivables?.as_of;
+  return today ? Math.max(0, Math.round((Date.parse(today) - Date.parse(iso)) / 86400000)) : 0;
+};
+
+// Photo -> smaller JPEG in the browser (max 1280 px, quality 0.8) before it leaves the phone.
+async function shrinkPhoto(file) {
+  const dataUrl = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+  const img = new Image();
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = reject;
+    img.src = dataUrl;
+  });
+  const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * k);
+  c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.8);
+}
+
+async function scanPhoto(file) {
+  if (!file) return;
+  S.scanning = true;
+  renderCarnet();
+  try {
+    const photo = await shrinkPhoto(file);
+    const r = await api('/api/carnet', { business_id: S.biz, scan: { mime: 'image/jpeg', image_base64: photo.split(',')[1] } });
+    if (r.error) throw new Error(r.error.message);
+    S.scan = { rows: r.extracted.map((x) => ({ ...x })), source: r.source, dropped: r.dropped, photo };
+    consoleNote(`Carnet scanné : ${r.extracted.length} ligne(s) · source ${r.source === 'gemini' ? 'Gemini (vision)' : 'démo hors ligne'} · rien n’est enregistré avant confirmation`);
+    if (S.autoRead) speak(tr('carnet.check'));
+  } catch {
+    S.scan = null;
+    toast(tr('carnet.error_photo'));
+  } finally {
+    S.scanning = false;
+    $('carnet-file').value = '';
+    renderCarnet();
+  }
+}
+
+async function confirmScan() {
+  const rows = S.scan.rows.filter((r) => r.customer_name && Number(r.amount) > 0).map((r) => ({ customer_name: r.customer_name, amount: Number(r.amount), date: r.date || undefined, note: r.note || undefined, source: 'scan' }));
+  if (!rows.length) return toast(tr('carnet.error'));
+  const r = await api('/api/carnet', { business_id: S.biz, add: rows });
+  if (r.error) return toast(tr('carnet.error'));
+  S.scan = null;
+  S.carnet = r;
+  consoleNote(`Carnet : ${rows.length - (r.errors?.length || 0)} dette(s) enregistrée(s), stockées sous l’identifiant haché du client · hors solde bancaire`);
+  await refresh();
+  toast(tr('carnet.saved'));
+}
+
+async function addByHand(e) {
+  e.preventDefault();
+  const f = e.target;
+  const amount = Number(String(f.amount.value).replace(/[\s,]/g, '').replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660));
+  const r = await api('/api/carnet', { business_id: S.biz, add: { customer_name: f.who.value.trim(), amount } });
+  if (r.error) return toast(tr('carnet.error'));
+  S.carnet = r;
+  await refresh();
+}
+
+async function remindDebt(d, btn) {
+  btn.disabled = true;
+  const r = await api('/api/carnet', { business_id: S.biz, remind_id: d.id });
+  btn.disabled = false;
+  if (r.error) return toast(r.error.message);
+  consoleNote(`Mizan a préparé un lien de paiement CIH pour ${d.customer_name} (${money(d.amount)} MAD) · en attente de l’accord du client`);
+  await refresh();
+  toast(tr('carnet.reminder_ready'));
+  setTimeout(() => setTab('actions'), 900);
+}
+
+async function simulatePaid(d, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api('/api/simulate-event', { business_id: S.biz, type: 'payment_link.paid', payment_link_id: d.payment_link_id });
+    showRun(r.response?.agent || { trace: [], proposals: [], flags: [], brain: [] }, `Webhook CIH payment_link.paid · signature HMAC ${r.signature_verified ? 'vérifiée' : 'REJETÉE'} · dette marquée payée`);
+    await refresh();
+    toast(tr('carnet.paid_now', { name: d.customer_name, amount: money(d.amount) }));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteDebt(id) {
+  await api('/api/carnet', { business_id: S.biz, delete_id: id });
+  await refresh();
+}
+
+function scanReview() {
+  const s = S.scan;
+  const rowInput = (row, key, attrs = {}) => h('input', { value: row[key] ?? '', 'aria-label': tr(`carnet.${key === 'customer_name' ? 'name' : key}`), dir: key === 'customer_name' ? 'auto' : 'ltr', ...attrs, on: { input: (e) => { row[key] = e.target.value; } } });
+  return h('section', { class: 'scan-review' },
+    s.photo ? h('img', { src: s.photo, alt: '' }) : null,
+    h('span', { class: 'scan-src' }, s.source === 'gemini' ? tr('carnet.from_ai') : tr('carnet.from_demo')),
+    h('p', { class: 'hint' }, tr('carnet.check'), s.dropped ? ` ${tr('carnet.dropped', { n: s.dropped })}` : ''),
+    h('div', { class: 'scan-labels' }, h('span', {}, tr('carnet.name')), h('span', {}, tr('carnet.amount')), h('span', {}, tr('carnet.date')), h('span', {})),
+    ...s.rows.map((row, i) => h('div', { class: 'scan-row' },
+      rowInput(row, 'customer_name', { maxlength: '60' }),
+      rowInput(row, 'amount', { inputmode: 'decimal', maxlength: '8' }),
+      rowInput(row, 'date', { type: 'date' }),
+      h('button', { type: 'button', class: 'x', 'aria-label': tr('carnet.remove_row'), on: { click: () => { s.rows.splice(i, 1); renderCarnet(); } } }, '✕'))),
+    h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'btn btn-primary', on: { click: confirmScan } }, `${tr('carnet.confirm')} (${s.rows.length})`),
+      h('button', { type: 'button', class: 'btn btn-quiet', on: { click: () => { S.scan = null; renderCarnet(); } } }, tr('carnet.discard'))));
+}
+
+function debtItem(d) {
+  const remind = h('button', { type: 'button', class: 'btn', on: { click: (e) => remindDebt(d, e.currentTarget) } }, tr('carnet.remind'));
+  const pay = h('button', { type: 'button', class: 'btn btn-quiet', on: { click: (e) => simulatePaid(d, e.currentTarget) } }, tr('carnet.simulate_pay'));
+  return h('li', { class: `debt ${d.status}` },
+    h('span', { class: 'who', dir: 'auto' }, d.customer_name, h('span', { class: `tag ${d.status}` }, tr(`carnet.status.${d.status}`))),
+    h('span', { class: 'amt', dir: 'ltr' }, `${money(d.amount)} DH`),
+    h('span', { class: 'meta', dir: 'auto' }, [dm(d.date), tr('carnet.age', { n: ageDays(d.date) }), d.note].filter(Boolean).join(' · ')),
+    h('span', {}),
+    d.status === 'paid' ? null : h('div', { class: 'row' },
+      d.status === 'open' ? remind : null,
+      d.status === 'reminded' && d.payment_link_id ? pay : null,
+      h('button', { type: 'button', class: 'link-btn', on: { click: () => deleteDebt(d.id) } }, tr('carnet.delete'))));
+}
+
+function renderCarnet() {
+  const v = $('view-carnet');
+  if (!v) return;
+  const c = S.carnet;
+  const rcv = c?.receivables;
+  const kids = [];
+  if (rcv) {
+    const cs = rcv.covers_shortfall;
+    const old = rcv.oldest[0];
+    const headText = rcv.count_open ? `${tr('carnet.owed')} ${money(rcv.total_open)} DH. ${tr('carnet.customers', { n: rcv.customers_open })}.` : tr('carnet.empty');
+    kids.push(h('section', { class: 'carnet-head' },
+      h('h3', {}, tr('carnet.title')),
+      rcv.count_open
+        ? [h('p', { class: 'carnet-sub' }, tr('carnet.owed')),
+          h('p', { class: 'carnet-total', dir: 'ltr' }, money(rcv.total_open), h('small', {}, 'DH')),
+          h('p', { class: 'carnet-sub' }, `${tr('carnet.customers', { n: rcv.customers_open })}${old ? ` · ${tr('carnet.oldest', { name: old.customer_name, days: old.age_days })}` : ''}`),
+          cs ? h('p', { class: `carnet-cover ${cs.covers ? '' : 'partly'}` }, tr(cs.covers ? 'carnet.covers' : 'carnet.partly', { date: dm(cs.shortfall_date) })) : null]
+        : h('p', { class: 'carnet-sub' }, tr('carnet.empty')),
+      updatedLine(rcv.updated_at),
+      speakBtn(`${headText} ${cs ? tr(cs.covers ? 'carnet.covers' : 'carnet.partly', { date: dm(cs.shortfall_date) }) : ''}`)));
+  }
+  kids.push(h('button', { type: 'button', class: 'btn btn-scan', disabled: S.scanning || null, on: { click: () => $('carnet-file').click() } }, S.scanning ? tr('carnet.scanning') : tr('carnet.scan')));
+  if (S.scan) kids.push(scanReview());
+  if (S.toast) kids.push(h('p', { class: 'toast', role: 'status' }, S.toast));
+  const debts = c?.carnet || [];
+  const open = debts.filter((d) => d.status !== 'paid');
+  const paid = debts.filter((d) => d.status === 'paid');
+  if (open.length) kids.push(h('h3', { class: 'section-title' }, tr('carnet.list')), h('ul', { class: 'debt-list' }, ...open.map(debtItem)));
+  kids.push(h('form', { class: 'add-debt', on: { submit: addByHand } },
+    h('input', { name: 'who', placeholder: tr('carnet.name'), maxlength: '60', required: true, dir: 'auto', 'aria-label': tr('carnet.name') }),
+    h('input', { name: 'amount', placeholder: 'DH', inputmode: 'decimal', maxlength: '8', required: true, dir: 'ltr', 'aria-label': tr('carnet.amount') }),
+    h('button', { type: 'submit', class: 'btn' }, tr('carnet.add'))));
+  if (paid.length) kids.push(h('h3', { class: 'section-title' }, tr('carnet.history')), h('ul', { class: 'debt-list' }, ...paid.slice(0, 10).map(debtItem)));
+  kids.push(h('p', { class: 'hint' }, tr('carnet.note')));
+  fill(v, ...kids);
+}
+
 // ---------- console (behind the scenes) ----------
 function showRun(r, label) {
   S.lastRun = { r, label };
@@ -565,6 +750,7 @@ function renderAll() {
   renderChat();
   renderActions();
   renderInsights();
+  renderCarnet();
   renderConsole();
 }
 
@@ -604,6 +790,7 @@ async function boot() {
     ask(text);
   });
   $('cash-form').addEventListener('submit', saveCash);
+  $('carnet-file').addEventListener('change', (e) => scanPhoto(e.target.files?.[0]));
   $('cash-cancel').addEventListener('click', () => $('cash-dialog').close());
   if (SR) $('mic').addEventListener('click', toggleMic);
   else $('mic').hidden = true;
@@ -614,7 +801,9 @@ async function boot() {
     await refresh();
   }));
   $('demo-reset').addEventListener('click', () => withBusy($('demo-reset'), async () => {
-    S.data = await api('/api/state', { business_id: S.biz, reset: true });
+    await api('/api/state', { business_id: S.biz, reset: true });
+    S.scan = null;
+    await loadState();
     S.chats[S.biz] = [];
     S.lastRun = null;
     fill($('run'), h('p', { class: 'muted' }, 'Démo réinitialisée.'));
@@ -625,6 +814,7 @@ async function boot() {
     S.biz = e.target.value;
     localStorage.setItem('mz_biz', S.biz);
     S.lastRun = null;
+    S.scan = null;
     await loadState();
     S.lang = UI_LANG_FOR[S.data.profile.preferred_language] || 'fr';
     localStorage.setItem('mz_lang', S.lang);

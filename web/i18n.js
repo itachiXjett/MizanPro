@@ -311,6 +311,80 @@ const EXTRA = {
     result_cash: 'تسجل فالكارني ديال الكاش.', result_callback: 'الطلب تصيفط: مستشار CIH غادي يعيط ليك.',
   },
 };
+// ---------- additions: Carnet du Hanout (money customers owe the shop) ----------
+const CARNET = {
+  fr: {
+    tab_carnet: 'Carnet',
+    carnet: {
+      title: '📒 Carnet (kridi)', owed: 'Vos clients vous doivent', customers: '{n} client(s)', oldest: 'Le plus ancien : {name}, depuis {days} jours',
+      covers: '✅ S’ils paient, ça couvre le manque du {date}.', partly: '💡 Ça réduit le manque du {date}.',
+      scan: '📷 Scanner le carnet', add: '+ Ajouter à la main', scanning: 'Mizan lit votre carnet…',
+      check: 'Vérifiez chaque ligne avant d’enregistrer.', confirm: '✓ Tout confirmer', discard: 'Annuler',
+      from_demo: 'Lecture démo (hors ligne)', from_ai: 'Lu par l’IA', dropped: '{n} ligne(s) illisible(s) ignorée(s).',
+      name: 'Nom', amount: 'Montant (DH)', date: 'Date', save: 'Enregistrer',
+      remind: '📨 Rappeler', simulate_pay: '🧪 Simuler le paiement', delete: 'Supprimer', remove_row: 'Retirer',
+      status: { open: 'À payer', reminded: 'Rappel envoyé', paid: 'Payé ✓' },
+      age: 'il y a {n} j', empty: 'Aucune dette notée. Scannez une page de votre carnet.',
+      note: 'Argent que vos clients vous doivent. Ce n’est pas dans votre solde bancaire.',
+      error: 'Vérifiez le nom et le montant.', error_photo: 'Photo illisible. Réessayez avec plus de lumière.',
+      saved: 'Carnet enregistré.', reminder_ready: 'Rappel prêt : validez-le dans « À valider ».', paid_now: '{name} a payé {amount} DH.',
+      home_line: '📒 Vos clients vous doivent {amount} DH', open_carnet: 'Ouvrir le carnet',
+      list: 'Qui vous doit ?', history: 'Déjà payé',
+    },
+    alerts: { money_owed: 'Vos clients vous doivent {amount} DH (carnet). Le plus ancien : {name}, depuis {days} jours.{cover}', money_owed_cover: ' S’ils paient, ça couvre le manque prévu.' },
+    advice: { remind_customers_with_payment_link: 'Envoyez un rappel poli avec un lien de paiement CIH.' },
+    result_reminder: 'Message à envoyer',
+    suggestions_carnet: 'Qui me doit de l’argent ?',
+  },
+  en: {
+    tab_carnet: 'Carnet',
+    carnet: {
+      title: '📒 Carnet (kridi)', owed: 'Customers owe you', customers: '{n} customer(s)', oldest: 'Oldest: {name}, {days} days',
+      covers: '✅ If they pay, it covers the gap on {date}.', partly: '💡 It reduces the gap on {date}.',
+      scan: '📷 Scan carnet', add: '+ Add by hand', scanning: 'Mizan is reading your carnet…',
+      check: 'Check every line before saving.', confirm: '✓ Confirm all', discard: 'Cancel',
+      from_demo: 'Demo reading (offline)', from_ai: 'Read by AI', dropped: '{n} unreadable line(s) skipped.',
+      name: 'Name', amount: 'Amount (DH)', date: 'Date', save: 'Save',
+      remind: '📨 Remind', simulate_pay: '🧪 Simulate payment', delete: 'Delete', remove_row: 'Remove',
+      status: { open: 'To pay', reminded: 'Reminder sent', paid: 'Paid ✓' },
+      age: '{n} d ago', empty: 'No debts yet. Scan a page of your carnet.',
+      note: 'Money customers owe you. It is not in your bank balance.',
+      error: 'Check the name and amount.', error_photo: 'Photo unreadable. Try again with more light.',
+      saved: 'Carnet saved.', reminder_ready: 'Reminder ready: approve it in "To approve".', paid_now: '{name} paid {amount} DH.',
+      home_line: '📒 Customers owe you {amount} DH', open_carnet: 'Open carnet',
+      list: 'Who owes you?', history: 'Already paid',
+    },
+    alerts: { money_owed: 'Customers owe you {amount} DH (carnet). Oldest: {name}, {days} days.{cover}', money_owed_cover: ' If they pay, it covers the coming gap.' },
+    advice: { remind_customers_with_payment_link: 'Send a polite reminder with a CIH payment link.' },
+    result_reminder: 'Message to send',
+    suggestions_carnet: 'Who owes me money?',
+  },
+  ar: {
+    tab_carnet: 'الكارني',
+    carnet: {
+      title: '📒 الكارني (الكريدي)', owed: 'الكليان خاصهم يردو ليك', customers: '{n} كليان', oldest: 'الأقدم: {name}، هادي {days} يوم',
+      covers: '✅ إلا خلصو، غادي يغطيو الخصاص ديال {date}.', partly: '💡 غادي ينقص من الخصاص ديال {date}.',
+      scan: '📷 سكاني الكارني', add: '+ زيد باليد', scanning: 'ميزان كيقرا الكارني ديالك…',
+      check: 'شوف كل سطر قبل ما تسجل.', confirm: '✓ أكد كلشي', discard: 'لغي',
+      from_demo: 'قراءة ديمو (بلا أنترنيت)', from_ai: 'قراه الذكاء الاصطناعي', dropped: '{n} سطر ما تقراش.',
+      name: 'السمية', amount: 'المبلغ (درهم)', date: 'التاريخ', save: 'سجل',
+      remind: '📨 فكرو', simulate_pay: '🧪 جرب الخلاص', delete: 'مسح', remove_row: 'حيد',
+      status: { open: 'باقي ما خلص', reminded: 'تصيفط التذكير', paid: 'خلص ✓' },
+      age: 'هادي {n} يوم', empty: 'ما كاين حتى كريدي. سكاني صفحة من الكارني ديالك.',
+      note: 'الفلوس اللي الكليان خاصهم يردو ليك. ماشي فالحساب ديال البنك.',
+      error: 'شوف السمية والمبلغ.', error_photo: 'التصويرة ما بانتش. عاود بضو كثر.',
+      saved: 'الكارني تسجل.', reminder_ready: 'التذكير واجد: أكدو ف "للموافقة".', paid_now: '{name} خلص {amount} درهم.',
+      home_line: '📒 الكليان خاصهم يردو ليك {amount} درهم', open_carnet: 'حل الكارني',
+      list: 'شكون خاصو يرد ليك؟', history: 'خلصو',
+    },
+    alerts: { money_owed: 'الكليان خاصهم يردو ليك {amount} درهم (الكارني). الأقدم: {name}، هادي {days} يوم.{cover}', money_owed_cover: ' إلا خلصو، غادي يغطيو الخصاص.' },
+    advice: { remind_customers_with_payment_link: 'صيفط تذكير بالظريف مع لينك ديال الخلاص من CIH.' },
+    result_reminder: 'الميساج اللي غادي تصيفط',
+    suggestions_carnet: 'شكون خاصو يرد ليا الفلوس؟',
+  },
+};
+for (const k of ['fr', 'en', 'ar']) EXTRA[k] = { ...EXTRA[k], ...CARNET[k], carnet: CARNET[k].carnet, alerts: { ...EXTRA[k].alerts, ...CARNET[k].alerts }, advice: { ...EXTRA[k].advice, ...CARNET[k].advice } };
+
 const deepMerge = (target, src) => {
   for (const [k, v] of Object.entries(src)) {
     if (v && typeof v === 'object' && !Array.isArray(v)) target[k] = deepMerge({ ...(target[k] || {}) }, v);
@@ -323,6 +397,7 @@ deepMerge(en, EXTRA.en);
 deepMerge(ar, EXTRA.ar);
 deepMerge(tzm, EXTRA.fr);
 deepMerge(tzm, { listen: '🔊 ⵙⵍ', cash: { open: '💵 Cash' } });
+for (const s of [fr, en, ar, tzm]) if (s.suggestions_carnet) s.suggestions = [s.suggestions_carnet, ...s.suggestions.slice(0, 3)];
 
 export const STRINGS = { ar, fr, en, tzm };
 export const UI_LANGS = ['ar', 'fr', 'en', 'tzm'];
