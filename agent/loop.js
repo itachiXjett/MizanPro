@@ -1,6 +1,6 @@
 // The agent loop: perceive (trigger) -> plan/act with tools -> observe -> answer/notify.
 import { executeTool, TOOL_DEFINITIONS } from '../tools/registry.js';
-import { getAccount, defaultAsOf, ym, setCashEntries } from '../tools/lib.js';
+import { getAccount, defaultAsOf, ym, setCashEntries, setCarnet } from '../tools/lib.js';
 import { ensureData } from './data.js';
 import { sanitizeText } from '../tools/sanitize.js';
 import { AGENT_TOOL_DEFINITIONS, AGENT_TOOL_NAMES, executeAgentTool, hydrateSandbox, decideAction } from './actions.js';
@@ -58,6 +58,7 @@ export async function runAgent({ businessId, trigger, history = [], asOf, chatFn
   const profile = acct.profile;
   const mem = await loadMemory(businessId);
   setCashEntries(businessId, mem.cash_entries);
+  setCarnet(businessId, mem.carnet);
   hydrateSandbox(mem, businessId);
 
   const run = { trigger: { ...trigger }, proposals: [], pendingNotifications: [], charts: [], trace: [], flags: [] };
@@ -168,6 +169,7 @@ export async function decide({ businessId, actionId, decision, otp }) {
   getAccount(businessId);
   const mem = await loadMemory(businessId);
   setCashEntries(businessId, mem.cash_entries);
+  setCarnet(businessId, mem.carnet);
   hydrateSandbox(mem, businessId);
   const r = await decideAction(mem, businessId, actionId, { decision, otp });
   await saveMemory(businessId, mem);
